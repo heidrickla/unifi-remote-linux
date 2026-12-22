@@ -1,0 +1,59 @@
+//! Every error code the specification names for accounts, by where it can come.
+
+/// Looking up an organization.
+pub const LOOKUP: [&str; 5] = [
+    "organization_not_found",
+    "identity_hub_not_found",
+    "CODE_DIRECTORY_IDP_DISABLED",
+    "CODE_DIRECTORY_IDP_NOT_CONFIG",
+    "CODE_DIRECTORY_NOT_REGISTERED",
+];
+
+/// Importing a credential.
+pub const IMPORT: [&str; 15] = [
+    "CODE_USER_NOT_EXIST",
+    "CODE_CREDENTIAL_INVALID",
+    "CODE_DIRECTORY_INVALID_CREDENTIALS_MUST_CHANDE_PWD",
+    "CODE_DIRECTORY_INVALID_CREDENTIALS_ACCOUNT_LOCKED",
+    "CODE_DIRECTORY_INVALID_CREDENTIALS_ACCOUNT_EXPIRED",
+    "CODE_DIRECTORY_INVALID_CREDENTIALS_ACCOUNT_DISABLED",
+    "CODE_DIRECTORY_INVALID_CREDENTIALS_PWD_EXPIRED",
+    "CODE_DIRECTORY_INVALID_CREDENTIALS_NOT_ALLOW_LOGIN",
+    "CODE_DIRECTORY_U_TOO_MANY_RETURNED",
+    "CODE_CREDENTIAL_CODE_EXPIRED",
+    "CODE_CREDENTIAL_CODE_INVALID",
+    "CODE_CREDENTIAL_LINK_CODE_NOT_MATCH",
+    "CODE_CREDENTIAL_LINK_EXPIRED",
+    "CODE_CREDENTIAL_LINK_LIMIT_DOWNLOAD",
+    "CODE_CREDENTIAL_LINK_CODE_TOO_MANY_ATTEMPTS",
+];
+
+/// After these a credential is useless.
+pub const USELESS: [&str; 13] = [
+    "CODE_CREDENTIAL_HAS_REVOKED",
+    "CODE_CREDENTIAL_USER_HAS_DEACTIVATED",
+    "CODE_CREDENTIAL_USER_HAS_DELETED",
+    "CODE_CREDENTIAL_NOT_FOUND",
+    "CODE_UNAUTHORIZED",
+    "CODE_UCS_ERROR",
+    "E_U_STANDARD_CREDENTIAL_NOT_FOUND",
+    "E_U_STANDARD_CREDENTIAL_REVOKED",
+    "E_U_STANDARD_CREDENTIAL_REVOKED_BY_CONSOLE_DEACTIVATED",
+    "E_U_STANDARD_CREDENTIAL_REVOKED_BY_RESEND",
+    "E_U_STANDARD_CREDENTIAL_REVOKED_BY_LIMIT",
+    "E_U_STANDARD_CONSOLE_DEACTIVATED",
+    "E_U_STANDARD_CREDENTIAL_INVALID_REVERTED",
+];
+
+/// The sign-in has ended, on any request.
+pub const SESSION_TIMEOUT: &str = "CODE_APP_SESSION_TIMEOUT";
+/// Only a warning.
+pub const EXPIRED_BUT_WORKS: &str = "E_U_STANDARD_CREDENTIAL_HAS_EXPIRED";
+/// A sign-out of something that is gone already.
+pub const NOT_EXISTS: &str = "CODE_NOT_EXISTS";
+/// Another VPN session of the person is running.
+pub const VPN_CONFLICT: &str = "CODE_VPN_SESSION_CONFLICT";
+/// Invented: there is no such VPN session.
+pub const VPN_NOT_FOUND: &str = "CODE_VPN_SESSION_NOT_FOUND";
+/// Invented: how a server might refuse an app it does not know. No real answer is known.
+pub const CLIENT_REFUSED: &str = "CODE_CLIENT_TYPE_NOT_SUPPORTED";

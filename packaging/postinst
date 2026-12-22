@@ -1,0 +1,25 @@
+#!/bin/sh
+set -e
+state=/var/lib/unifi-remote-agent
+accounts=/var/lib/unifi-remote-linux
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ -e $state/enabled ]; then
+        # It was removed, not purged, and ran before: go on where it was.
+        rm -f $state/enabled
+        systemctl enable --now --quiet unifi-remote-agent.service
+    elif [ -n "$2" ]; then
+        # An update: the new program takes over where the old one ran.
+        systemctl try-restart unifi-remote-agent.service
+    fi
+    if [ -e $accounts/enabled ]; then
+        rm -f $accounts/enabled
+        systemctl enable --now --quiet unifi-remote-connect.service
+    elif [ -n "$2" ]; then
+        systemctl try-restart unifi-remote-connect.service
+    fi
+fi
+if [ "$1" = configure ] && [ ! -e $state/pairing.json ]; then
+    echo "Set up Remote Desktop with: sudo unifi-remote setup"
+    echo "Sign in for VPN, WiFi and drives with: unifi-remote login"
+fi

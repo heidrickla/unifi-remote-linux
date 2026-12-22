@@ -1,0 +1,29 @@
+[package]
+name = "split"
+description = "Split VPN and private resources of a UniFi workspace: several tunnels at once, by address and by name"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+account.workspace = true
+log.workspace = true
+nix = { version = "0.32", features = ["net", "socket"] }
+serde.workspace = true
+serde_json.workspace = true
+vpn = { path = "../vpn" }
+
+[dev-dependencies]
+base64.workspace = true
+mock-console.workspace = true
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+rustls.workspace = true
+
+# Proves in a throwaway virtual machine what the kernel does with it: ../vpn/vm/run.sh.
+[[example]]
+name = "split-vm"
+path = "vm/main.rs"

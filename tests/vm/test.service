@@ -1,0 +1,15 @@
+[Unit]
+Description=The package's test
+After=multi-user.target systemd-networkd.service
+
+[Service]
+Type=oneshot
+Environment=PLAYWRIGHT=/opt/browser/playwright-core BROWSER=/opt/browser/chrome-headless-shell-linux64/chrome-headless-shell SHOTS=/opt/shots
+TimeoutStartSec=infinity
+ExecStart=/bin/sh -c 'exec node /opt/repo/tests/vm/$${SOAK:+soak-}test.mjs'
+StandardOutput=file:/dev/console
+StandardError=file:/dev/console
+ExecStopPost=/usr/bin/systemctl --no-block poweroff
+
+[Install]
+WantedBy=multi-user.target

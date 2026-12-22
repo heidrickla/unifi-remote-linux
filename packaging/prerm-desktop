@@ -1,0 +1,5 @@
+#!/bin/sh
+# The tray icon runs from sign-in on. Without this it would stay until the person signs out.
+if [ "$1" = remove ]; then
+    pkill -f '^/usr/bin/unifi-remote-window' || true
+fi

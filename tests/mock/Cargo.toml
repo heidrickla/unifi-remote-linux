@@ -1,0 +1,17 @@
+[package]
+name = "mock"
+description = "A stand-in for UniFi's backend and relay, for tests only"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
+console.workspace = true
+serde_json.workspace = true
+source.workspace = true
+tokio = { version = "1", features = ["macros", "net", "rt", "sync"] }

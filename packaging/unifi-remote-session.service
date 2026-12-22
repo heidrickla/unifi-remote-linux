@@ -1,0 +1,16 @@
+[Unit]
+Description=UniFi sign-ins on this desktop (unofficial)
+PartOf=graphical-session.target
+After=graphical-session.target
+# Made when this person signs in to a site, and removed when they sign out of the last one.
+ConditionPathExists=/var/lib/unifi-remote-linux/sessions/%U
+
+[Service]
+ExecStart=/usr/bin/unifi-remote-agent session
+Restart=on-failure
+RestartSec=5
+# The program is gone: a desktop session can outlive the package.
+RestartPreventExitStatus=203
+
+[Install]
+WantedBy=graphical-session.target

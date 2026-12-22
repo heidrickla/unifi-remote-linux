@@ -1,0 +1,21 @@
+[Unit]
+Description=UniFi drives of this computer (unofficial)
+# The service for sign-ins starts this when the first drive is connected and ends it with the last.
+Requisite=unifi-remote-connect.service
+After=unifi-remote-connect.service
+
+[Service]
+ExecStart=/usr/bin/unifi-remote-agent mount-drives
+
+# Mounting needs the right to administer the system, and everyone has to see the result: nothing
+# here may give this unit a view of the files of its own. That is why it is apart from the others.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @mount

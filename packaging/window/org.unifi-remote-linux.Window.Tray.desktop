@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Unofficial UniFi Remote (tray icon)
+Comment=Shows who is connected to this computer
+Exec=/usr/bin/unifi-remote-window --tray
+Icon=org.unifi-remote-linux.Window
+NoDisplay=true

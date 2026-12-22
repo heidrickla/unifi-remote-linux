@@ -1,0 +1,30 @@
+[package]
+name = "account"
+description = "Sign-in to a UniFi workspace: links, requests, credentials, refresh and storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
+flate2.workspace = true
+httparse.workspace = true
+log.workspace = true
+nix = { version = "0.32", features = ["hostname", "time", "user"] }
+rustls.workspace = true
+rustls-native-certs = "0.8"
+serde.workspace = true
+serde_json.workspace = true
+tungstenite.workspace = true
+webpki = { package = "rustls-webpki", version = "0.103.17", default-features = false, features = ["std"] }
+zbus = { version = "6.8", default-features = false, features = ["default-rt", "proxy"] }
+zeroize = "1"
+
+[dev-dependencies]
+mock-console.workspace = true
+proptest = { version = "1.12", default-features = false, features = ["std"] }

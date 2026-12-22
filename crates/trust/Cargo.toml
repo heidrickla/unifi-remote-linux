@@ -1,0 +1,24 @@
+[package]
+name = "trust"
+description = "The certificate authority of a workspace in this machine's trust store, and what an administrator set for this app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+account.workspace = true
+aws-lc-rs.workspace = true
+base64.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
+x509-cert = { version = "0.3", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }

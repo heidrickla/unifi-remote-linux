@@ -1,0 +1,47 @@
+[Unit]
+Description=UniFi sign-ins and what they connect (unofficial)
+Wants=network-online.target
+After=network.target dbus.service systemd-logind.service NetworkManager.service
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/unifi-remote-agent connect
+# A killed service cannot take its VPN down itself.
+ExecStopPost=/usr/bin/unifi-remote-agent clean-up
+Restart=on-failure
+RestartSec=5
+StateDirectory=unifi-remote-linux
+RuntimeDirectory=unifi-remote-linux
+# NetworkManager reads the certificates of WiFi and wired networks here.
+ConfigurationDirectory=pki/unifi-remote-linux
+
+# Remote Desktop runs in another unit, and nothing given here is given there.
+# The VPN makes interfaces, routes and rules; split VPN answers names on port 53.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Where the families of distributions keep certificates, for a site's own once an administrator
+# confirmed it.
+ReadWritePaths=-/usr/local/share/ca-certificates -/etc/ssl -/etc/ca-certificates -/etc/ca-certificates.conf
+ReadWritePaths=-/etc/pki -/var/lib/ca-certificates
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+# Split VPN has the strict reverse path filter look at its own tables.
+ReadWritePaths=/proc/sys/net/ipv4/conf
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

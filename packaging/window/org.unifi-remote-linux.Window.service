@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.unifi-remote-linux.Window
+Exec=/usr/bin/unifi-remote-window --gapplication-service

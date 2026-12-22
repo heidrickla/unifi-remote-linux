@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Unofficial UniFi Remote
+GenericName=Remote desktop and site sign-in
+Comment=Open this computer from UniFi Site Manager, and use a site's VPN, WiFi and drives. Not made or supported by Ubiquiti.
+Exec=/usr/bin/unifi-remote-window %u
+Icon=org.unifi-remote-linux.Window
+DBusActivatable=true
+StartupNotify=true
+Categories=Network;RemoteAccess;GTK;
+Keywords=remote;desktop;vpn;wifi;drive;invitation;ubiquiti;
+MimeType=x-scheme-handler/identity-standard;

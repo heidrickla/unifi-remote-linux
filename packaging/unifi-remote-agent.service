@@ -1,0 +1,39 @@
+[Unit]
+Description=UniFi Remote Desktop agent (unofficial)
+Wants=network-online.target
+After=network-online.target dbus.service systemd-logind.service
+
+[Service]
+ExecStart=/usr/bin/unifi-remote-agent run
+Restart=always
+RestartSec=5
+# A session gets time to tell its viewer and to release its keys.
+TimeoutStopSec=20
+StateDirectory=unifi-remote-agent
+StateDirectoryMode=0700
+RuntimeDirectory=unifi-remote-agent
+UMask=0077
+
+# A console login does not run in here: systemd starts it as a unit of its own, so these limits do
+# not reach the person who signs in. The desktop helper does, as the signed-in user, and that is why
+# devices stay open (graphics cards) and memory may be made executable (graphics drivers).
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_KILL CAP_AUDIT_WRITE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

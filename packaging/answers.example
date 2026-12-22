@@ -1,0 +1,47 @@
+# Answers for: sudo unifi-remote setup --answers <this file>
+# Every line may be left out. Setup shows what it will do, does it, and asks nothing. Add --dry-run
+# to only see it.
+#
+# The setup code from Site Manager comes on standard input, or from a file that only root can read.
+# It is refused in this file and on the command line:
+#   sudo unifi-remote setup --answers answers < code
+
+# What a viewer sees: auto (the desktop when someone is signed in to it, a text console otherwise),
+# desktop, or console.
+#show = auto
+
+# What a session with the desktop starts with when there are several monitors: primary, all (every monitor
+# in one picture), or the name of one, such as DP-1. This names them, in a terminal on the desktop:
+#   unifi-remote-agent-desktop --list-monitors
+#monitor = primary
+
+# What a viewer can do: full (pointer, keyboard and clipboard) or view (only watch).
+#mode = full
+
+# The connection password: none, own, generate, or keep the one that is set.
+#   own       it follows the code on standard input, or comes from password-file
+#   generate  setup makes one and puts it in key-file, a new file that only root can read
+#password = keep
+#password-file = /root/unifi-remote-password
+#key-file = /root/unifi-remote-key
+
+# Where the setup code is, when it does not come on standard input.
+#code-file = /root/unifi-remote-code
+
+# Start with the computer. Without this line: yes for a new pairing.
+#start-at-boot = yes
+
+# A computer that is paired stays so. This forgets the pairing and uses a new code.
+#pair-again = no
+
+# When Site Manager asked for a connection password and none was given, the code is used up, but the
+# service remembers it for 14 minutes. Run setup again with a password and this line.
+#resume-pairing = no
+
+# Whether the UniFi sites that a person signs in to may ask to see the screen. The person then has 30
+# seconds to allow or refuse it. It is off until somebody turns it on.
+#screen-sharing = no
+# What silence for those 30 seconds means: allow or refuse. A locked screen still needs the password.
+#screen-sharing-silence = allow
+# Whose setting this is, by user name. Without this line: the person who used sudo.
+#screen-sharing-person = ada

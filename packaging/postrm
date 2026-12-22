@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/unifi-remote-agent /var/lib/unifi-remote-linux /etc/pki/unifi-remote-linux
+    # Not every system has this folder, and then it was made for ours.
+    rmdir --ignore-fail-on-non-empty /etc/pki 2> /dev/null || true
+fi
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+fi

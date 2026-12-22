@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>unifi-remote-linux</vendor>
+  <action id="org.unifi-remote-linux.manage">
+    <description>Change who can open this computer from UniFi Site Manager</description>
+    <message>Authentication is needed to change remote access to this computer</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <!-- The settings window starts the service with this. -->
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/unifi-remote-agent</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">service</annotate>
+  </action>
+  <action id="org.unifi-remote-linux.stop">
+    <description>End a remote session and keep viewers out</description>
+    <message>Authentication is needed to end the remote session on this computer</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+  <action id="org.unifi-remote-linux.connect">
+    <description>Use a UniFi sign-in for VPN, WiFi, wired networks and drives</description>
+    <message>Authentication is needed to connect this computer to a UniFi site</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+  <action id="org.unifi-remote-linux.trust">
+    <description>Install a site's certificate authority, which lets the site read encrypted web traffic</description>
+    <message>Authentication is needed to install a certificate authority on this computer</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

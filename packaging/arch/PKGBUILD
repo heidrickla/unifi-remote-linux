@@ -1,0 +1,43 @@
+# build.sh fills in the version and the sums and runs this. The programs are the ones that the
+# Debian packages hold, so that what was tested is what is installed.
+pkgbase=unifi-remote
+pkgname=(unifi-remote unifi-remote-desktop)
+pkgrel=1
+arch=(x86_64)
+license=(MIT)
+source=(server.deb desktop.deb unifi-remote.install unifi-remote-desktop.install)
+noextract=(server.deb desktop.deb)
+options=(!strip !debug)
+
+_unpack() {
+    bsdtar -xOf "$srcdir/$1.deb" 'data.tar*' | bsdtar -xf - -C "$pkgdir" "${@:2}"
+    install -d "$pkgdir/usr/share/licenses/$pkgname"
+    mv "$pkgdir/usr/share/doc/$pkgname/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
+package_unifi-remote() {
+    pkgdesc="Open this computer from UniFi Site Manager (unofficial)"
+    depends=(glibc pam systemd util-linux)
+    optdepends=('polkit: lets a member of wheel use it without sudo'
+                'networkmanager: WiFi and wired sign-in'
+                'nftables: split VPN'
+                'cifs-utils: drives of the computer itself'
+                'gvfs-smb: drives of a person on a desktop'
+                'unifi-remote-desktop: settings window, and shows the desktop, not only a text console')
+    backup=(etc/pam.d/unifi-remote-agent)
+    install=unifi-remote.install
+    _unpack server ./usr
+    install -Dm644 "$pkgdir/usr/share/doc/unifi-remote/pam-other" "$pkgdir/etc/pam.d/unifi-remote-agent"
+    rm "$pkgdir/usr/share/doc/unifi-remote/pam-other"
+}
+
+package_unifi-remote-desktop() {
+    pkgdesc="Settings window for unifi-remote, and the GNOME desktop in UniFi Site Manager (unofficial)"
+    depends=("unifi-remote=$pkgver-$pkgrel" glibc gcc-libs glib2 gstreamer gst-plugins-base gst-plugins-base-libs
+             gst-plugins-bad gst-plugin-pipewire gtk4 hicolor-icon-theme libadwaita libx11 libxkbcommon
+             pango polkit wayland xorg-xwayland)
+    optdepends=('gst-plugins-ugly: H.264 with x264')
+    backup=(etc/xdg/autostart/org.unifi-remote-linux.Window.Tray.desktop)
+    install=unifi-remote-desktop.install
+    _unpack desktop ./usr ./etc
+}

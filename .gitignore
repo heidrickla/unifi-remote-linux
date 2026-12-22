@@ -1,0 +1,8 @@
+/re/downloads/
+/re/extracted/
+/re/ghidra/
+/re/captures/
+/target/
+*.key
+*.pem
+/dist/

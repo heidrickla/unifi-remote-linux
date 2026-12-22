@@ -1,0 +1,205 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Test viewer</title>
+<style>html, body { margin: 0; background: #000 } video { display: block }</style>
+<video id="video" autoplay muted playsinline></video>
+<script>
+'use strict';
+// A viewer written from the specification alone, so that it checks the agent's reading of it.
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const utf8 = text => new TextEncoder().encode(text);
+const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+const unbase64url = text => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+
+function keyBytes(text) {
+  let bits = [...text.toUpperCase().replace(/[ -]/g, '')].map(c => ALPHABET.indexOf(c).toString(2).padStart(5, '0')).join('');
+  bits = bits.slice(2, 130);
+  return Uint8Array.from(bits.match(/.{8}/g), b => parseInt(b, 2));
+}
+
+async function derive(key, info, length) {
+  const material = await crypto.subtle.importKey('raw', key, 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: utf8('unifi-rd-access-v1'), info: utf8(info) }, material, length * 8);
+  return new Uint8Array(bits);
+}
+
+async function mac(key, fields) {
+  const parts = fields.flatMap(field => {
+    const bytes = typeof field === 'string' ? utf8(field) : field;
+    return [new Uint8Array(new Uint32Array([bytes.length]).buffer).reverse(), bytes];
+  });
+  const hmac = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', hmac, await new Blob(parts).arrayBuffer()));
+}
+
+function fingerprint(sdp) {
+  const [, algorithm, hex] = sdp.match(/^a=fingerprint:(\S+) (\S+)/m);
+  return `${algorithm.toLowerCase()} ${hex.toUpperCase()}`;
+}
+
+class Viewer {
+  constructor(options) {
+    this.options = { ops: ['view', 'control', 'clipboard', 'ctrlAltDel'], slow: 1, ...options };
+    this.log = [];
+    this.channels = {};
+    this.waiting = [];
+  }
+
+  // Everything heard goes here; `until` waits for something in it.
+  heard(entry) {
+    this.log.push(entry);
+    this.waiting = this.waiting.filter(wait => !wait());
+  }
+
+  until(test, seconds = 15, from = 0) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('not heard: ' + test + '\n' + JSON.stringify(this.log).slice(-1500))), seconds * this.options.slow * 1000);
+      const look = () => {
+        const found = this.log.slice(from).find(test);
+        if (found) { clearTimeout(timer); resolve(found); }
+        return !!found;
+      };
+      if (!look()) this.waiting.push(look);
+    });
+  }
+
+  open() {
+    this.pc = new RTCPeerConnection(this.options.rtc);
+    this.pc.ontrack = event => { document.getElementById('video').srcObject = event.streams[0]; };
+    this.pc.onconnectionstatechange = () => this.heard({ connection: this.pc.connectionState });
+    this.pc.onicecandidateerror = ({ address, url, errorCode, errorText }) => this.heard({ noCandidate: url, address, errorCode, errorText });
+    this.pc.onicecandidate = ({ candidate }) => {
+      if (candidate) this.relay({ type: 'candidate', candidate: candidate.candidate, mid: candidate.sdpMid });
+    };
+    this.pc.ondatachannel = ({ channel }) => {
+      this.heard({ offered: channel.label, id: channel.id });
+      this.channels[channel.label] = channel;
+      channel.onopen = () => this.heard({ open: channel.label });
+      channel.onclose = () => this.heard({ closed: channel.label });
+      channel.onmessage = ({ data }) => this.heard({ channel: channel.label, ...JSON.parse(data) });
+    };
+  }
+
+  async start() {
+    this.open();
+    this.socket = new WebSocket(`ws://${location.host}/viewer`);
+    this.socket.onclose = () => this.heard({ relay: 'closed' });
+    let chain = Promise.resolve();
+    this.socket.onmessage = ({ data }) => { chain = chain.then(() => this.fromRelay(JSON.parse(data))).catch(error => this.heard({ error: String(error) })); };
+    return this;
+  }
+
+  relay(message) { this.socket.send(JSON.stringify(message)); }
+
+  async fromRelay(message) {
+    this.heard({ relay: message.type, ...message });
+    switch (message.type) {
+      case 'session':
+        Object.assign(this, { session: message.session, device: message.device });
+        this.relay({ type: 'request', ops: this.options.ops, iceServers: this.options.rtc?.iceServers });
+        break;
+      case 'offer': {
+        this.offer = message.sdp;
+        await this.pc.setRemoteDescription({ type: 'offer', sdp: message.sdp.replace(/^a=x-ui-access.*\r\n/m, '') });
+        const answer = await this.pc.createAnswer();
+        await this.pc.setLocalDescription(answer);
+        this.relay({ type: 'answer', sdp: await this.sign(answer.sdp) });
+        break;
+      }
+      case 'candidate':
+        await this.pc.addIceCandidate({ candidate: message.candidate, sdpMid: message.mid });
+        break;
+    }
+  }
+
+  /// The key of a typed password for this computer, as UniFi's apps make it.
+  async passwordKey(password) {
+    const material = await crypto.subtle.importKey('raw', utf8(password.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+    const salt = utf8(`unifi-rd-access-v2/${this.device}`);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, material, 128));
+  }
+
+  async sign(sdp) {
+    if (!this.options.key && !this.options.password) return sdp;
+    const key = this.options.key ? keyBytes(this.options.key) : await this.passwordKey(this.options.password);
+    const id = await derive(key, 'key-id', 8);
+    const macKey = await derive(key, `device/${this.device}`, 32);
+    const ops = [...this.options.ops].sort().join(',');
+    const [, version, offerId, offerNonce, offerMac] = this.offer.match(/^a=x-ui-access:(\S+) (\S+) (\S+) (\S+)\r$/m);
+    const theirs = unbase64url(offerNonce);
+    const expected = await mac(macKey, ['unifi-rd-access', '1', 'offer', this.session, this.device, id, ops, fingerprint(this.offer), theirs]);
+    this.heard({ offerProof: version === '1' && offerId === base64url(id) && offerMac === base64url(expected) });
+    const nonce = crypto.getRandomValues(new Uint8Array(16));
+    const ours = await mac(macKey, ['unifi-rd-access', '1', 'answer', this.session, this.device, id, ops, fingerprint(this.offer), fingerprint(sdp), theirs, nonce]);
+    return sdp.replace(/^m=/m, `a=x-ui-access:1 ${base64url(id)} ${base64url(nonce)} ${base64url(ours)}\r\nm=`);
+  }
+
+  /// How this side reaches the agent: its candidate of the pair in use.
+  async route() {
+    const all = [...(await this.pc.getStats()).values()];
+    const pair = all.find(s => s.id === all.find(t => t.type === 'transport').selectedCandidatePairId);
+    const { candidateType, relayProtocol, url } = all.find(s => s.id === pair.localCandidateId);
+    return { candidateType, relayProtocol, url };
+  }
+
+  send(channel, message) { this.channels[channel].send(JSON.stringify(message)); }
+  key(code, down) { this.send('input', { type: 'key', code, down }); }
+  press(...codes) {
+    for (const code of codes) this.key(code, true);
+    for (const code of codes.reverse()) this.key(code, false);
+  }
+  type(text) { this.send('input', { type: 'text', text }); }
+
+  async frame() {
+    const video = document.getElementById('video');
+    return new Promise(resolve => video.requestVideoFrameCallback((now, meta) => resolve({ now, ...meta })));
+  }
+
+  /// The decoded picture's size and the colour at a point given as fractions.
+  look(x = 0.5, y = 0.5) {
+    const video = document.getElementById('video');
+    const canvas = this.canvas ??= new OffscreenCanvas(1, 1);
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    if (!canvas.width) return null;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(video, 0, 0);
+    const at = context.getImageData(Math.floor(x * (canvas.width - 1)), Math.floor(y * (canvas.height - 1)), 1, 1).data;
+    return { width: canvas.width, height: canvas.height, rgb: [at[0], at[1], at[2]] };
+  }
+
+  async sees(rgb, { x = 0.5, y = 0.5, width, seconds = 15 } = {}) {
+    const end = performance.now() + seconds * this.options.slow * 1000;
+    let seen;
+    while (performance.now() < end) {
+      seen = this.look(x, y);
+      if (seen && (!rgb || seen.rgb.every((c, i) => Math.abs(c - rgb[i]) <= 12)) && (!width || seen.width === width)) return seen;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    throw new Error(`wanted ${rgb} width ${width}, saw ${JSON.stringify(seen)}`);
+  }
+
+  /// Milliseconds from sending a key to presenting the frame it changed. The screen must be still.
+  async latency(code) {
+    const shown = this.frame();
+    const sent = performance.now();
+    this.key(code, true);
+    const meta = await shown;
+    this.key(code, false);
+    return { total: performance.now() - sent, received: meta.receiveTime - sent, presented: meta.presentationTime - sent };
+  }
+
+  async stats() {
+    const wanted = {};
+    for (const report of (await this.pc.getStats()).values()) {
+      if (report.type === 'inbound-rtp') Object.assign(wanted, { frames: report.framesDecoded, keyframes: report.keyFramesDecoded, bytes: report.bytesReceived, lost: report.packetsLost, nack: report.nackCount, pli: report.pliCount, codec: report.codecId, jitter: report.jitterBufferDelay / report.jitterBufferEmittedCount });
+      if (report.type === 'codec' && report.mimeType) wanted.mime = report.mimeType;
+    }
+    return wanted;
+  }
+
+  leave() { this.relay({ type: 'bye', reason: 'viewerLeft' }); this.close(); }
+  close() { this.pc.close(); this.socket.close(); }
+}
+
+window.connect = async options => (window.viewer = await new Viewer(options).start());
+</script>

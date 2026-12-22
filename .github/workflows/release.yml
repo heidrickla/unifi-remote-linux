@@ -1,0 +1,121 @@
+# Builds every package, installs them once with install.sh, and for a tag v<version> puts them in a
+# draft release. A person publishes the draft; until then install.sh finds nothing at its address.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    container: rust:1.100.1-trixie
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install what the build needs
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake clang nasm pkgconf \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libwayland-dev libxkbcommon-dev \
+            libgtk-4-dev libadwaita-1-dev
+          rustup component add clippy rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked -p unifi-remote-agent -p mock
+
+  debian:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    # The oldest system whose GStreamer and GTK the desktop's programs are linked against.
+    container: rust:1.100.1-trixie
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install what the build needs
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake clang nasm python3-pip dpkg-dev pkgconf \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libwayland-dev libxkbcommon-dev \
+            libgtk-4-dev libadwaita-1-dev
+          pip install --break-system-packages cargo-zigbuild==0.25.1 ziglang==0.17.1
+      - name: Build
+        run: packaging/build.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: packages-${{ matrix.arch }}
+          path: dist/unifi-remote*
+          if-no-files-found: error
+
+  arch:
+    needs: debian
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: packages-amd64
+          path: dist
+      - name: Build
+        run: |
+          useradd builder
+          chown -R builder dist
+          runuser -u builder -- packaging/arch/build.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: packages-arch
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  install:
+    needs: arch
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+      - name: Install twice
+        run: |
+          (cd dist && sha256sum -- unifi-remote* > SHA256SUMS)
+          sudo UNIFI_REMOTE_FROM="$PWD/dist" setsid -w sh packaging/install.sh < /dev/null
+          sudo UNIFI_REMOTE_FROM="$PWD/dist" setsid -w sh packaging/install.sh < /dev/null
+          unifi-remote --version
+
+  release:
+    needs: [check, install]
+    if: github.ref_type == 'tag' && github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          ls "dist/unifi-remote_${version}_amd64.deb"
+          address=https://github.com/$GITHUB_REPOSITORY/releases/latest/download
+          sed "s|^\(from=.*\):-}\$|\1:-$address}|" packaging/install.sh > dist/install.sh
+          grep -qF "$address" dist/install.sh
+          cd dist
+          sha256sum -- unifi-remote* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes ./*

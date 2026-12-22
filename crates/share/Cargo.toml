@@ -1,0 +1,23 @@
+[package]
+name = "share"
+description = "Screen sharing that a person can refuse: who asked, what was allowed, for how long, and why it ended"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time = { version = "0.3", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+account.workspace = true
+cloud.workspace = true
+mock-console.workspace = true
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+rustls.workspace = true

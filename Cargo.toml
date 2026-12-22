@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tests/mock"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.22"
+flate2 = "1"
+httparse = "1"
+log = "0.4"
+nix = { version = "0.32", features = ["fs", "hostname", "ioctl", "process", "signal", "socket", "term", "user"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tungstenite = { version = "0.30", default-features = false }
+unicode-normalization = "0.1"
+console = { path = "crates/console" }
+account = { path = "crates/account" }
+cloud = { path = "crates/cloud" }
+mock-console = { path = "crates/mock-console" }
+proto = { path = "crates/proto" }
+source = { path = "crates/source" }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }

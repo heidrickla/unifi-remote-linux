@@ -1,0 +1,23 @@
+# Run with a nightly compiler, or RUSTC_BOOTSTRAP=1: cargo fuzz run dns in crates/split.
+[package]
+name = "split-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+split = { path = ".." }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "dns"
+path = "fuzz_targets/dns.rs"
+test = false
+doc = false
+bench = false

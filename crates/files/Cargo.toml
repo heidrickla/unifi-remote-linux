@@ -1,0 +1,25 @@
+[package]
+name = "files"
+description = "A workspace's UniFi drives: the list, the check of who answers, and mounts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+account.workspace = true
+log.workspace = true
+nix = { version = "0.32", features = ["fs", "mount", "user"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mock-console.workspace = true
+rustls.workspace = true
+
+[[test]]
+name = "vm"
+harness = false

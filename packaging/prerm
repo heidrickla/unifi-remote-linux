@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    state=/var/lib/unifi-remote-agent
+    if [ -d $state ] && systemctl is-enabled --quiet unifi-remote-agent.service; then
+        # Installing it again starts it again.
+        : > $state/enabled
+    fi
+    systemctl disable --now --quiet unifi-remote-agent.service
+    accounts=/var/lib/unifi-remote-linux
+    if [ -d $accounts ] && systemctl is-enabled --quiet unifi-remote-connect.service; then
+        : > $accounts/enabled
+    fi
+    systemctl disable --now --quiet unifi-remote-connect.service
+    systemctl stop --quiet unifi-remote-drives.service
+    unifi-remote-agent clean-up --removal || true
+fi

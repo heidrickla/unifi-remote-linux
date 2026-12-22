@@ -1,0 +1,32 @@
+[package]
+name = "connect"
+description = "The service of a signed-in UniFi workspace: accounts, VPN, WiFi and wired sign-in, drives, certificates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+account.workspace = true
+base64.workspace = true
+clap = { version = "4", features = ["derive"] }
+cloud.workspace = true
+files = { path = "../files" }
+log.workspace = true
+nix = { version = "0.32", features = ["fs", "poll", "socket", "term", "user"] }
+nm = { path = "../nm" }
+proto.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+share = { path = "../share" }
+split = { path = "../split" }
+trust = { path = "../trust" }
+vpn = { path = "../vpn" }
+zbus = { version = "6.8", default-features = false, features = ["default-rt", "proxy"] }
+
+[dev-dependencies]
+mock-console.workspace = true

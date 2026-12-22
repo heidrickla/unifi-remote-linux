@@ -1,0 +1,3 @@
+# Who may open a locked screen over UniFi Remote Desktop: the person who locked it.
+auth     include system-auth
+account  include system-auth

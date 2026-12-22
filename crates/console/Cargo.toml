@@ -1,0 +1,21 @@
+[package]
+name = "console"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+alacritty_terminal = { version = "0.26", default-features = false }
+log.workspace = true
+nix.workspace = true
+openh264 = "0.9"
+openh264-sys2 = "0.9"
+source.workspace = true
+swash = "0.2"
+
+[dev-dependencies]
+openh264 = "0.9"
