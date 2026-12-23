@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -689,7 +689,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cloud"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "aws-lc-rs",
@@ -736,7 +736,7 @@ dependencies = [
 
 [[package]]
 name = "connect"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "base64 0.22.1",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "console"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "alacritty_terminal",
  "log",
@@ -985,7 +985,7 @@ checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
 name = "desktop"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "gio",
  "gstreamer",
@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "files"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "log",
@@ -2294,7 +2294,7 @@ dependencies = [
 
 [[package]]
 name = "mock"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "axum",
  "console",
@@ -2305,7 +2305,7 @@ dependencies = [
 
 [[package]]
 name = "mock-console"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -2439,7 +2439,7 @@ dependencies = [
 
 [[package]]
 name = "nm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "base64 0.22.1",
@@ -2817,7 +2817,7 @@ dependencies = [
 
 [[package]]
 name = "proto"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -2849,7 +2849,7 @@ dependencies = [
 
 [[package]]
 name = "question"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "gdk4-x11",
  "gtk4",
@@ -3636,7 +3636,7 @@ dependencies = [
 
 [[package]]
 name = "share"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "cloud",
@@ -3734,7 +3734,7 @@ dependencies = [
 
 [[package]]
 name = "source"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3752,7 +3752,7 @@ dependencies = [
 
 [[package]]
 name = "split"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "base64 0.22.1",
@@ -4174,7 +4174,7 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "trust"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "aws-lc-rs",
@@ -4274,7 +4274,7 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "unifi-remote-agent"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "async-trait",
@@ -4420,7 +4420,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vpn"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "base64 0.22.1",
@@ -4645,7 +4645,7 @@ checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
 name = "window"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "account",
  "async-channel",

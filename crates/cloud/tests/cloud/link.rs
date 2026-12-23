@@ -264,11 +264,27 @@ fn nothing_connects_for_a_sign_in_that_ended() {
 }
 
 #[test]
-fn remote_access_that_is_off_and_a_strange_broker_stop_it() {
+fn what_the_credential_says_about_remote_access_does_not_stop_it() {
+    let setup = Setup::new();
+    setup.mock.world(|world| {
+        world.change(|world| {
+            let global = world.global.get_mut("organization").unwrap();
+            global["remote_access_enabled"] = false.into();
+        });
+    });
+    setup.pass(10 * MINUTE);
+    setup.account.refresh(&setup.site).unwrap();
+    let credential = setup.account.credential(&setup.site).unwrap();
+    assert_eq!(credential.global.remote_access_enabled, Some(false));
+    until(&mut setup.link(), is(Event::Up));
+}
+
+#[test]
+fn a_console_that_is_not_opened_and_a_strange_broker_stop_it() {
     let setup = Setup::new();
     setup.mock.world(|world| world.cloud.remote_access = false);
     let mut link = setup.link();
-    until(&mut link, is(Event::Stopped(Error::RemoteAccessOff)));
+    until(&mut link, is(Event::Stopped(Error::NotLetIn(403))));
     assert_eq!(tries(&setup), 0);
 
     setup.mock.world(|world| {

@@ -34,9 +34,7 @@ impl Icon {
 
 fn open_window() {
     spawn(|| {
-        let window = std::env::current_exe().map(Command::new);
-        let ended = window.and_then(|mut window| window.status());
-        if let Err(error) = ended {
+        if let Err(error) = Command::new(&*crate::PROGRAM).status() {
             eprintln!("the window could not be opened: {error}");
         }
     });

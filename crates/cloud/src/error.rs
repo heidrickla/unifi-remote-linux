@@ -9,6 +9,8 @@ pub enum Error {
     Account(account::Error),
     /// The administrator switched remote access to this console off.
     RemoteAccessOff,
+    /// UniFi's cloud does not open the organization's console for this person; the HTTP status.
+    NotLetIn(u16),
     /// The invitation can no longer be used.
     InvitationExpired,
     /// The broker does not let this app in, or not under its own name.
@@ -38,7 +40,10 @@ impl Error {
                     | account::Error::NotOffered(_)
                     | account::Error::AppRefused { .. }
             ),
-            Self::RemoteAccessOff | Self::InvitationExpired | Self::AppRefused => false,
+            Self::RemoteAccessOff
+            | Self::NotLetIn(_)
+            | Self::InvitationExpired
+            | Self::AppRefused => false,
             _ => true,
         }
     }
@@ -65,6 +70,10 @@ impl fmt::Display for Error {
             Self::RemoteAccessOff => {
                 f.write_str("Remote access to this console is off. Ask your administrator.")
             }
+            Self::NotLetIn(status) => write!(
+                f,
+                "UniFi's cloud does not open this console for your account (HTTP {status}). Ask your administrator.",
+            ),
             Self::InvitationExpired => {
                 f.write_str("The invitation has expired. Ask for a new one.")
             }

@@ -51,6 +51,7 @@ put 644 packaging/unifi-remote-drives.service usr/lib/systemd/system/unifi-remot
 put 644 packaging/unifi-remote-session.service usr/lib/systemd/user/unifi-remote-session.service
 mkdir -p "$root/usr/lib/systemd/user/graphical-session.target.wants"
 ln -s ../unifi-remote-session.service "$root/usr/lib/systemd/user/graphical-session.target.wants/"
+put 644 packaging/85-unifi-remote-linux.rules usr/lib/udev/rules.d/85-unifi-remote-linux.rules
 put 644 packaging/org.unifi-remote-linux.policy usr/share/polkit-1/actions/org.unifi-remote-linux.policy
 put 644 packaging/pam-debian etc/pam.d/unifi-remote-agent
 put 644 packaging/pam-other $doc/pam-other

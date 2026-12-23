@@ -1,0 +1,3 @@
+# NetworkManager leaves the VPN's interfaces alone. Otherwise it takes each one for a connection of
+# its own, and GNOME says "Connection failed" whenever the VPN is switched off.
+ACTION!="remove", SUBSYSTEM=="net", KERNEL=="uur-*", ENV{NM_UNMANAGED}="1"

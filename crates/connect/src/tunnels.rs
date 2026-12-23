@@ -344,8 +344,11 @@ pub fn offered(account: &Account, site: &SiteId) -> Map<String, Value> {
     };
     let services = credential.services();
     let vpns = services.vpn.iter().map(|access| {
-        json!({"id": access.server.id, "name": access.server.name,
-            "place": access.server.site_name, "usable": access.usable(), "mfa": access.mfa})
+        let server = &access.server;
+        // A site with one gateway often gives both the gateway's name, which is enough once.
+        let place = Some(&server.site_name).filter(|place| **place != server.name);
+        json!({"id": server.id, "name": server.name, "place": place.map_or("", |place| place),
+            "usable": access.usable(), "mfa": access.mfa})
     });
     let mut offered = with("vpns", vpns.collect::<Vec<_>>());
     offered.insert("resources".into(), json!(split::resources(&services)));

@@ -126,6 +126,8 @@ const first = {
     await watched(async () => {
       await person(['vpn', 'connect', '--everything']);
       same([seen(WEB), seen(LAN)], [GATEWAY, '10.9.0.2'], 'through it');
+      // GNOME says that a connection failed when one that NetworkManager took for its own goes.
+      if (desktop) same(sh('nmcli -g GENERAL.STATE,GENERAL.CONNECTION device show uur-vpn'), '10 (unmanaged)', 'the VPN to NetworkManager');
       named();
     });
     assert(desktop || (await person(['vpn'])).includes('does not use systemd-resolved'), 'nothing said about names');

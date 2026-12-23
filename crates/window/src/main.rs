@@ -16,13 +16,19 @@ use adw::prelude::*;
 use app::App;
 use gtk::{gio, glib};
 use services::Place;
-use std::{cell::RefCell, path::PathBuf, process::Command, rc::Rc};
+use std::{cell::RefCell, path::PathBuf, process::Command, rc::Rc, sync::LazyLock};
 
 const APP: &str = "org.unifi-remote-linux.Window";
 /// As in the app menu, where nothing else says that this is not Ubiquiti's.
 const NAME: &str = "Unofficial UniFi Remote";
 
+/// Where this program is, asked for once at the start: after an update the system calls the file
+/// of a program that still runs deleted, and the new one has its place.
+static PROGRAM: LazyLock<PathBuf> =
+    LazyLock::new(|| std::env::current_exe().unwrap_or_else(|_| "unifi-remote-window".into()));
+
 fn main() -> glib::ExitCode {
+    LazyLock::force(&PROGRAM);
     let mut place = Place {
         remote: "/run/unifi-remote-agent/control".into(),
         sign_ins: connect::CONTROL.into(),
@@ -104,12 +110,10 @@ fn window(place: Place, arguments: &[String]) -> glib::ExitCode {
 
 /// The icon starts with the desktop session. After installing there has not been one yet.
 fn show_icon(place: &Place) {
-    let icon = std::env::current_exe().map(Command::new);
-    let started = icon.and_then(|mut icon| {
-        icon.args(["--tray", "--control"])
-            .arg(&place.remote)
-            .spawn()
-    });
+    let started = Command::new(&*PROGRAM)
+        .args(["--tray", "--control"])
+        .arg(&place.remote)
+        .spawn();
     if let Err(error) = started {
         eprintln!("the tray icon could not be started: {error}");
     }

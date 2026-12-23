@@ -4,6 +4,7 @@ state=/var/lib/unifi-remote-agent
 accounts=/var/lib/unifi-remote-linux
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
     systemctl daemon-reload
+    udevadm control --reload 2> /dev/null || true
     if [ -e $state/enabled ]; then
         # It was removed, not purged, and ran before: go on where it was.
         rm -f $state/enabled

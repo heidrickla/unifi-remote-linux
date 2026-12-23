@@ -9,5 +9,5 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 RUN rm /etc/systemd/network/lan.network && systemctl mask smbd.service nmbd.service samba-ad-dc.service hostapd.service \
     systemd-networkd-wait-online.service NetworkManager-wait-online.service \
   && mkdir -p /etc/NetworkManager/conf.d \
-  && printf '[main]\nno-auto-default=*\n[keyfile]\nunmanaged-devices=interface-name:lan0;interface-name:nas*;interface-name:switch0;interface-name:ap*;interface-name:uur*\n' \
+  && printf '[main]\nno-auto-default=*\n[keyfile]\nunmanaged-devices=interface-name:lan0;interface-name:nas*;interface-name:switch0;interface-name:ap*\n' \
     > /etc/NetworkManager/conf.d/test.conf

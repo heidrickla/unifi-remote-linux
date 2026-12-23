@@ -214,10 +214,13 @@ fn keep(core: &Arc<Core>, owner: Owner, link: &Link) {
                     stopped: None,
                 },
                 Event::Down => Cloud::default(),
-                Event::Stopped(error) => Cloud {
-                    up: false,
-                    stopped: Some(error.to_string()),
-                },
+                Event::Stopped(error) => {
+                    log::warn!("the cloud of {} cannot be used: {error}", link.site);
+                    Cloud {
+                        up: false,
+                        stopped: Some(error.to_string()),
+                    }
+                }
                 Event::Message { from, payload } => {
                     let from = (link.site.clone(), from);
                     core.sharing.message(core, owner, from, payload);

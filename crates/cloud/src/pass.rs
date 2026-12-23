@@ -171,9 +171,6 @@ fn bearer(credential: &Credential) -> Result<(&'static str, Secret)> {
 
 fn console_of(credential: &Credential) -> Result<&str> {
     let global = &credential.global;
-    if global.remote_access_enabled == Some(false) {
-        return Err(Error::RemoteAccessOff);
-    }
     let named = global.console.as_ref().map(|console| console.id.as_str());
     let first = global.consoles.first().map(|console| console.id.as_str());
     let own = Some(global.console_id.as_str()).filter(|id| !id.is_empty());
@@ -181,7 +178,8 @@ fn console_of(credential: &Credential) -> Result<&str> {
     part(found.unwrap_or_default())
 }
 
-/// The token that opens screen sharing's messages. Only organizations have them.
+/// The token that opens screen sharing's messages. Only organizations have them. What the
+/// credential says about remote access is about the console's own address, so the cloud decides here.
 pub(crate) fn organization_token(line: &Line, credential: &Credential) -> Result<Token> {
     let organization = credential.global.org.as_ref();
     let organization = organization
@@ -192,18 +190,27 @@ pub(crate) fn organization_token(line: &Line, credential: &Credential) -> Result
         part(&organization.id)?,
         console_of(credential)?
     );
-    token(line, ORGANIZATIONS, path, vec![bearer(credential)?])
+    token(
+        line,
+        ORGANIZATIONS,
+        path,
+        vec![bearer(credential)?],
+        Error::NotLetIn,
+    )
 }
 
 /// The token for requests to a console.
 pub(crate) fn console_token(line: &Line, credential: &Credential) -> Result<Token> {
+    if credential.global.remote_access_enabled == Some(false) {
+        return Err(Error::RemoteAccessOff);
+    }
     let path = format!(
         "/user-token/{}?withSessionToken=true",
         console_of(credential)?
     );
     let user = Secret::new(credential.user.user_id.as_str());
     let headers = vec![bearer(credential)?, ("x-user-id", user)];
-    token(line, ACCESS, path, headers)
+    token(line, ACCESS, path, headers, |_| Error::RemoteAccessOff)
 }
 
 fn token(
@@ -211,6 +218,7 @@ fn token(
     host: &str,
     path: String,
     headers: Vec<(&'static str, Secret)>,
+    denied: impl Fn(u16) -> Error,
 ) -> Result<Token> {
     let (status, answer) = line.post(&CloudHost::parse(host)?, path, headers, None)?;
     let not_found = answer.get("errors").is_some_and(|errors| {
@@ -219,8 +227,8 @@ fn token(
         };
         one(errors) || errors.as_array().is_some_and(|all| all.iter().any(one))
     });
-    if status == 403 || not_found {
-        return Err(Error::RemoteAccessOff);
+    if matches!(status, 403 | 404) || not_found {
+        return Err(denied(status));
     }
     if status != 200 {
         return Err(refused(host, status));
