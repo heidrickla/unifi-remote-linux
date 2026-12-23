@@ -123,7 +123,7 @@ fn providers(world: &World, names: [&str; 2]) -> Value {
 
 fn lookup(world: &World, request: &Request) -> Reply {
     if request.query("domain") != world.organization.name {
-        let body = json!({"httpStatusCode": "404", "traceId": "t", "code": codes::LOOKUP[0]});
+        let body = json!({"httpStatusCode": 404, "traceId": "t", "code": codes::LOOKUP[0]});
         return Reply::json(404, body);
     }
     let organization = &world.organization;
@@ -135,7 +135,7 @@ fn lookup(world: &World, request: &Request) -> Reply {
     });
     Reply::json(
         200,
-        json!({"httpStatusCode": "200", "traceId": "t", "data": data}),
+        json!({"httpStatusCode": 200, "traceId": "t", "data": data}),
     )
 }
 

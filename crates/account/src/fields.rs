@@ -1,5 +1,8 @@
 //! Reading a credential the way the specification asks: every field may be missing, unknown ones
 //! are ignored, and a broken list entry goes without taking the list with it.
+//!
+//! The servers write the same value as a number in one answer and as text in another, and the
+//! vendor's apps read both. So does every simple form here.
 
 use crate::secret::Secret;
 use serde_json::Value;
@@ -27,19 +30,28 @@ impl Field for String {
 
 impl Field for Secret {
     fn parse(value: &Value) -> Option<Self> {
-        value.as_str().map(Self::new)
+        String::parse(value).map(Self::new)
     }
 }
 
 impl Field for bool {
     fn parse(value: &Value) -> Option<Self> {
-        value.as_bool()
+        match value {
+            Value::Bool(yes) => Some(*yes),
+            Value::Number(number) => number.as_i64().map(|number| number != 0),
+            Value::String(text) if text.eq_ignore_ascii_case("true") => Some(true),
+            Value::String(text) if text.eq_ignore_ascii_case("false") => Some(false),
+            _ => None,
+        }
     }
 }
 
 impl Field for i64 {
     fn parse(value: &Value) -> Option<Self> {
-        value.as_i64()
+        match value {
+            Value::String(text) => text.trim().parse().ok(),
+            other => other.as_i64(),
+        }
     }
 }
 
@@ -127,3 +139,31 @@ macro_rules! record {
     (@key $field:ident $key:literal) => { $key };
 }
 pub(crate) use record;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn numbers_and_text_are_the_same_value() {
+        for value in [json!(1700000000), json!("1700000000")] {
+            assert_eq!(i64::parse(&value), Some(1_700_000_000), "{value}");
+            assert_eq!(String::parse(&value).as_deref(), Some("1700000000"));
+            assert_eq!(Secret::parse(&value).unwrap().expose(), "1700000000");
+        }
+        for (value, expected) in [
+            (json!(true), Some(true)),
+            (json!("True"), Some(true)),
+            (json!(1), Some(true)),
+            (json!("false"), Some(false)),
+            (json!(0), Some(false)),
+            (json!("perhaps"), None),
+            (json!([true]), None),
+        ] {
+            assert_eq!(bool::parse(&value), expected, "{value}");
+        }
+        assert_eq!(i64::parse(&json!("soon")), None);
+        assert_eq!(Secret::parse(&json!({"a": 1})), None);
+    }
+}

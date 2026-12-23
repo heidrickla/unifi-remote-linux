@@ -92,7 +92,7 @@ pub(crate) fn answer(world: &mut World, request: &Request) -> Reply {
             match token(world, known, person) {
                 Ok(id) => Reply::json(
                     200,
-                    json!({"httpStatusCode": "200", "traceId": "t", "data":
+                    json!({"httpStatusCode": 200, "traceId": "t", "data":
                         {"userTokenId": id, "expireAtSec": world.clock.wall_ms() / 1000 + 300}}),
                 ),
                 Err(reply) => reply,

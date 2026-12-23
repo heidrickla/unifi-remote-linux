@@ -637,7 +637,7 @@ fn judge(host: &str, status: u16, body: &[u8], code_in: CodeIn) -> Result<Value>
 /// The envelope of the organization lookup, which has its own form.
 fn judge_lookup(host: &str, status: u16, body: &[u8]) -> Result<Value> {
     let mut answer = object(host, status, body)?;
-    if answer.get("httpStatusCode").and_then(Value::as_str) == Some("200") {
+    if answer.get("httpStatusCode").and_then(i64::parse) == Some(200) {
         return Ok(answer.remove("data").unwrap_or_default());
     }
     let code = ["cause_code", "codeS", "codeStr", "code", "error", "msg"]
@@ -780,6 +780,23 @@ mod tests {
                 outcome(200, ended, code_in),
                 "server Some(CODE_APP_SESSION_TIMEOUT)"
             );
+        }
+    }
+
+    #[test]
+    fn a_lookup_says_its_status_as_a_number_or_as_text() {
+        for status in ["200", "\"200\""] {
+            let body = format!(r#"{{"httpStatusCode":{status},"traceId":"t","data":{{"a":2}}}}"#);
+            let data = judge_lookup("host.example", 200, body.as_bytes()).unwrap();
+            assert_eq!(data, serde_json::json!({"a": 2}), "{body}");
+        }
+        for body in [
+            r#"{"httpStatusCode":404,"code":"organization_not_found"}"#,
+            r#"{"httpStatusCode":"404","code":"organization_not_found"}"#,
+            r#"{"code":"organization_not_found"}"#,
+        ] {
+            let refused = judge_lookup("host.example", 200, body.as_bytes());
+            assert!(matches!(refused, Err(Error::Server { .. })), "{body}");
         }
     }
 
