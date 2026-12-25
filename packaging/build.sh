@@ -1,7 +1,9 @@
 #!/bin/sh
 # Builds, in dist/: unifi-remote_<version>_<arch>.deb, a plain tarball of the same files,
 # unifi-remote-desktop_<version>_<arch>.deb with the programs for a desktop, and their SHA-256 sums.
-# usage: packaging/build.sh [amd64|arm64]
+# usage: packaging/build.sh [amd64|arm64] [server|desktop]
+# With the last word it builds only the first two files or only the desktop package; the two parts
+# share no compiled code, so the release workflow builds them side by side.
 # needs cargo-zigbuild, zig, dpkg-dev, and the headers of GStreamer, GTK 4 and libadwaita
 # zig links the service against an old glibc, so one build runs on every distribution from 2020 on.
 # The desktop's programs are linked against the libraries of the system they are built on. For
@@ -15,6 +17,8 @@ amd64) target=x86_64-unknown-linux-gnu ;;
 arm64) target=aarch64-unknown-linux-gnu ;;
 *) echo "unknown architecture: $arch" >&2; exit 2 ;;
 esac
+part=${2:-all}
+case $part in all | server | desktop) ;; *) echo "unknown part: $part" >&2; exit 2 ;; esac
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
 targets=${CARGO_TARGET_DIR:-target}
 mkdir -p "${DIST:=dist}"
@@ -38,6 +42,7 @@ END
 }
 pack() { dpkg-deb --root-owner-group --build "$root" "$DIST/${1}_${version}_$arch.deb"; }
 
+if [ "$part" != desktop ]; then
 cargo zigbuild --locked --release --target "$target.2.31" -p unifi-remote-agent
 root=$work/server
 mkdir -p "$root"
@@ -74,7 +79,9 @@ Suggests: unifi-remote-desktop, network-manager, systemd-resolved, gvfs-backends
 echo /etc/pam.d/unifi-remote-agent > "$root/DEBIAN/conffiles"
 install -m 755 packaging/postinst packaging/prerm packaging/postrm "$root/DEBIAN/"
 pack unifi-remote
+fi
 
+if [ "$part" != server ]; then
 triplet=$(dpkg-architecture -a "$arch" -q DEB_HOST_MULTIARCH 2> /dev/null)
 if PKG_CONFIG_LIBDIR=/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig pkg-config --exists gstreamer-app-1.0 libadwaita-1; then
     [ "$(dpkg --print-architecture)" = "$arch" ] || export PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_LIBDIR="/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig" \
@@ -112,5 +119,6 @@ Suggests: gstreamer1.0-plugins-extra" \
     pack unifi-remote-desktop
 else
     echo "no GStreamer and libadwaita headers for $arch here, so no unifi-remote-desktop" >&2
+fi
 fi
 (cd "$DIST" && sha256sum -- unifi-remote*"$version"* > SHA256SUMS && cat SHA256SUMS)

@@ -4,6 +4,8 @@ Build on Debian 13 or newer, with Rust, [cargo-zigbuild](https://github.com/rust
 
     packaging/build.sh amd64      # or arm64, on an arm64 computer
 
+A second word, `server` or `desktop`, builds only that part. The release workflow builds the two side by side and keeps the dependencies' builds in GitHub's cache; a tag reads the cache that a run started by hand on `main` leaves.
+
 For Arch Linux, then run `packaging/arch/build.sh` on an Arch system with `base-devel`, as an ordinary user. It makes its packages from the `.deb` files in `dist`.
 
 To install what you built, copy `dist` and `packaging/install.sh` to the computer and run there:

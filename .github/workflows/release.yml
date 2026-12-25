@@ -31,8 +31,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - { arch: amd64, runner: ubuntu-24.04 }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: amd64, part: server, runner: ubuntu-24.04 }
+          - { arch: amd64, part: desktop, runner: ubuntu-24.04 }
+          - { arch: arm64, part: server, runner: ubuntu-24.04-arm }
+          - { arch: arm64, part: desktop, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     # The oldest system whose GStreamer and GTK the desktop's programs are linked against.
     container: rust:1.100.1-trixie
@@ -41,15 +43,26 @@ jobs:
       - name: Install what the build needs
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends cmake clang nasm python3-pip dpkg-dev pkgconf \
+          apt-get install -y --no-install-recommends cmake clang nasm python3-pip dpkg-dev pkgconf zstd \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libwayland-dev libxkbcommon-dev \
             libgtk-4-dev libadwaita-1-dev
           pip install --break-system-packages cargo-zigbuild==0.25.1 ziglang==0.17.1
+      # The dependencies' builds, kept per Cargo.lock and this file, which names the compilers. A tag
+      # reads the cache of the main branch, which a run started by hand there leaves.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            /usr/local/cargo/registry/index
+            /usr/local/cargo/registry/cache
+            target
+          key: ${{ matrix.arch }}-${{ matrix.part }}-${{ hashFiles('.github/workflows/release.yml', 'packaging/build.sh') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ matrix.arch }}-${{ matrix.part }}-${{ hashFiles('.github/workflows/release.yml', 'packaging/build.sh') }}-
       - name: Build
-        run: packaging/build.sh ${{ matrix.arch }}
+        run: packaging/build.sh ${{ matrix.arch }} ${{ matrix.part }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: packages-${{ matrix.arch }}
+          name: packages-${{ matrix.arch }}-${{ matrix.part }}
           path: dist/unifi-remote*
           if-no-files-found: error
 
@@ -61,7 +74,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: packages-amd64
+          pattern: packages-amd64-*
+          merge-multiple: true
           path: dist
       - name: Build
         run: |
@@ -75,7 +89,7 @@ jobs:
           if-no-files-found: error
 
   install:
-    needs: arch
+    needs: debian
     strategy:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
@@ -84,7 +98,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: packages-*
+          pattern: packages-a*
           merge-multiple: true
           path: dist
       - name: Install twice
@@ -95,7 +109,7 @@ jobs:
           unifi-remote --version
 
   release:
-    needs: [check, install]
+    needs: [check, install, arch]
     if: github.ref_type == 'tag' && github.server_url == 'https://github.com'
     runs-on: ubuntu-24.04
     permissions:
