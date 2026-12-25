@@ -1,7 +1,7 @@
 # On top of the disks for Remote Desktop: what a computer needs for the sign-ins, and the programs
 # that play a site's gateway, WiFi, switch and drive.
 ARG SYSTEM
-FROM uur-core-${SYSTEM}
+FROM uur-core:${SYSTEM}
 ARG MORE
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   wireguard-tools nftables dnsmasq-base hostapd samba smbclient cifs-utils openssl ca-certificates iproute2 kmod \

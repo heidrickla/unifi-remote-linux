@@ -92,7 +92,7 @@ if PKG_CONFIG_LIBDIR=/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig pkg-config
     put 644 packaging/window/$id.Tray.desktop etc/xdg/autostart/$id.Tray.desktop
     put 644 packaging/window/$id.svg usr/share/icons/hicolor/scalable/apps/$id.svg
     for icon in $id $id-connected $id-off; do
-        put 644 packaging/window/$icon-symbolic.svg usr/share/icons/hicolor/symbolic/apps/$icon-symbolic.svg
+        put 644 "packaging/window/$icon-symbolic.svg" "usr/share/icons/hicolor/symbolic/apps/$icon-symbolic.svg"
     done
     put 644 LICENSE usr/share/doc/unifi-remote-desktop/copyright
     put 644 docs/desktop.md usr/share/doc/unifi-remote-desktop/desktop.md

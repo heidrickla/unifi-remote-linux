@@ -85,7 +85,7 @@ impl Tray for Icon {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
         open_window();
     }
 
@@ -94,7 +94,7 @@ impl Tray for Icon {
             return Vec::new();
         };
         let item = |label: &str, request: Request| {
-            let activate = move |icon: &mut Self| icon.ask(request.clone());
+            let activate = move |icon: &mut Self, _| icon.ask(request.clone());
             StandardItem {
                 label: label.into(),
                 activate: Box::new(activate),
@@ -123,7 +123,7 @@ impl Tray for Icon {
         menu.push(
             RadioGroup {
                 selected: usize::from(status.settings.view_only),
-                select: Box::new(|icon: &mut Self, chosen| {
+                select: Box::new(|icon: &mut Self, chosen, _| {
                     let (on, _) = words::MODES[chosen.min(1)];
                     icon.ask(Request::ViewOnly { on });
                 }),
@@ -135,7 +135,7 @@ impl Tray for Icon {
         menu.push(
             StandardItem {
                 label: "Open Settings".into(),
-                activate: Box::new(|_| open_window()),
+                activate: Box::new(|_, _| open_window()),
                 ..StandardItem::default()
             }
             .into(),
