@@ -22,18 +22,22 @@ Panel {
   readonly property bool paired: !!remote && remote.connection !== "unpaired"
   readonly property bool blocked: !!remote && (remote.closed === true || !!remote.stoppedUntil)
 
-  readonly property var account: {
-    const all = signIns.status && signIns.status.accounts ? signIns.status.accounts : []
-    return all.find(one => !one.computer) || null
-  }
+  // The person's own account and, for an administrator, the computer's.
+  readonly property var accounts: signIns.status && signIns.status.accounts ? signIns.status.accounts : []
+  readonly property bool signedIn: accounts.some(one => (one.sites || []).length > 0)
+  // The account whose VPN is on. The computer has one VPN at a time.
+  readonly property var account: accounts.find(one => one.vpn && one.vpn.mine !== false && one.vpn.phase !== "off")
+    || accounts[0] || null
   readonly property var vpn: account && account.vpn ? account.vpn : null
   readonly property string phase: vpn ? String(vpn.phase) : "off"
   readonly property var vpns: {
     const found = []
-    for (const site of account && account.sites ? account.sites : [])
-      for (const one of site.vpns || [])
-        if (one.usable !== false)
-          found.push({ site: site.site, siteName: String(site.name || ""), id: one.id, name: String(one.name || "VPN") })
+    for (const owner of accounts)
+      for (const site of owner.sites || [])
+        for (const one of site.vpns || [])
+          if (one.usable !== false)
+            found.push({ computer: owner.computer === true, site: site.site, siteName: String(site.name || ""),
+              id: one.id, name: String(one.name || "VPN") })
     return found
   }
 
@@ -41,12 +45,12 @@ Panel {
 
   function connectVpn(one) {
     problem = ""
-    signIns.ask({ command: "vpnConnect", site: one.site, vpn: one.id })
+    signIns.ask({ command: "vpnConnect", computer: one.computer, site: one.site, vpn: one.id })
   }
 
   function disconnectVpn() {
     problem = ""
-    signIns.ask({ command: "vpnDisconnect" })
+    signIns.ask({ command: "vpnDisconnect", computer: !!account && account.computer === true })
   }
 
   function switchVpn() {
@@ -75,7 +79,7 @@ Panel {
   }
 
   function vpnText() {
-    if (!account || !account.sites || account.sites.length === 0) return "Not signed in to a site"
+    if (!signedIn) return "Not signed in to a site"
     if (phase === "off") return vpns.length === 0 ? "This site offers no VPN" : "Off"
     if (phase === "connected") return "Connected" + (vpn.name ? " to " + vpn.name : "")
     if (phase === "sign_in") return "Waiting for you to sign in"
@@ -241,6 +245,7 @@ Panel {
             required property var modelData
             readonly property bool on: root.phase !== "off" && !!root.vpn
               && root.vpn.vpn === modelData.id && root.vpn.site === modelData.site
+              && root.account.computer === modelData.computer
             width: column.width
             height: Math.max(name.implicitHeight, toggle.implicitHeight) + Style.space(6)
 
