@@ -34,8 +34,10 @@ const HELPER_SOCKET: i32 = 3;
 /// How long a source gets to release its keys and leave.
 const PATIENCE: Duration = Duration::from_secs(6);
 
-/// The program of the one desktop that the helper can show.
-const GNOME: &str = "gnome-shell";
+/// The program of a desktop that the helper can show, and whether it can show it locked. GNOME ends
+/// every remote session at the lock, so a page of ours asks for the password. Hyprland goes on showing
+/// its lock screen, and that asks.
+const DESKTOPS: [(&str, bool); 2] = [("gnome-shell", false), ("Hyprland", true)];
 
 /// Whether this person has a program of that name running.
 fn runs(name: &str, person: Uid) -> bool {
@@ -86,11 +88,19 @@ impl Sources {
                 Err("this computer has no program that can show its desktop")
             }
             SourceChoice::Auto | SourceChoice::Desktop => {
-                let shows = |desktop: &Desktop| helper && runs(GNOME, desktop.user.uid);
-                match self.logind.desktop().filter(shows) {
+                let shown = self
+                    .logind
+                    .desktop()
+                    .filter(|_| helper)
+                    .and_then(|desktop| {
+                        let runs = |(name, _): &(&str, bool)| runs(name, desktop.user.uid);
+                        let (_, when_locked) = DESKTOPS.into_iter().find(runs)?;
+                        Some((desktop, when_locked))
+                    });
+                match shown {
                     None => Ok(Kind::Console),
-                    Some(desktop) if desktop.locked => self.lock_page(desktop),
-                    Some(desktop) => Ok(Kind::Desktop(desktop)),
+                    Some((desktop, false)) if desktop.locked => self.lock_page(desktop),
+                    Some((desktop, _)) => Ok(Kind::Desktop(desktop)),
                 }
             }
         }
