@@ -1,4 +1,4 @@
-//! Shows and controls the signed-in user's GNOME desktop for the service, over the socket it is
+//! Shows and controls the signed-in user's desktop for the service, over the socket it is
 //! started with on file descriptor 3.
 
 use desktop::Options;

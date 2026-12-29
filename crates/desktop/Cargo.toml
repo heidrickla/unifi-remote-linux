@@ -20,8 +20,9 @@ gstreamer-video = "0.25.4"
 signal-hook = "0.4.6"
 rustix = { version = "1.1.7", features = ["event", "fs", "net", "pipe", "time"] }
 wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable", "staging"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 xkbcommon = { version = "0.9", default-features = false }
 gio = "0.22"
-
-[dev-dependencies]
 serde_json.workspace = true

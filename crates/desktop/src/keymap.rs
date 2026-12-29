@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::FileExt;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard, wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
@@ -66,6 +66,10 @@ fn compositor_keymap() -> Option<String> {
     let mut socket = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?);
     // An absolute WAYLAND_DISPLAY replaces the directory.
     socket.push(std::env::var_os("WAYLAND_DISPLAY").unwrap_or_else(|| "wayland-0".into()));
+    read(&socket)
+}
+
+pub fn read(socket: &Path) -> Option<String> {
     let connection = Connection::from_socket(UnixStream::connect(socket).ok()?).ok()?;
     let (globals, mut queue) = registry_queue_init::<Reader>(&connection).ok()?;
     let handle = queue.handle();

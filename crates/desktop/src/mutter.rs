@@ -2,6 +2,7 @@
 //! it, over the user's session bus. A program in the user's own session needs no permission dialog for this.
 
 use crate::Msg;
+use crate::compositor::{Fault, Signal};
 use crate::monitors::{Monitor, Rect, Shot};
 use gio::prelude::*;
 use glib::Variant;
@@ -22,13 +23,6 @@ const REPLY_WITHIN_MS: i32 = 10_000;
 /// Mutter draws the pointer into the picture, so the encoder needs to know nothing about it.
 const CURSOR_EMBEDDED: u32 = 1;
 
-#[derive(Debug)]
-pub enum Fault {
-    /// Mutter refuses screen casts while the lock screen is up.
-    Locked,
-    Bus(String),
-}
-
 impl From<glib::Error> for Fault {
     fn from(error: glib::Error) -> Self {
         if error.message().contains("Session creation inhibited") {
@@ -37,32 +31,6 @@ impl From<glib::Error> for Fault {
             Fault::Bus(error.message().to_owned())
         }
     }
-}
-
-/// What Mutter says without being asked. `session` is the object path it is about.
-#[derive(Debug)]
-pub enum Signal {
-    Closed {
-        session: String,
-    },
-    Node {
-        stream: String,
-        node: u32,
-    },
-    CapsLock {
-        session: String,
-        on: bool,
-    },
-    SelectionOwner {
-        session: String,
-        types: Vec<String>,
-        ours: bool,
-    },
-    SelectionTransfer {
-        session: String,
-        serial: u32,
-    },
-    MonitorsChanged,
 }
 
 #[derive(Clone)]
@@ -263,7 +231,7 @@ fn subscribe(bus: &gio::DBusConnection, to: &Sender<Msg>) -> Vec<gio::SignalSubs
                     parse_signal(signal.object_path, signal.signal_name, signal.parameters)
                 {
                     // The main loop is gone only when the program is ending.
-                    let _ = to.send(Msg::Mutter(signal));
+                    let _ = to.send(Msg::Signal(signal));
                 }
             },
         )
@@ -278,7 +246,7 @@ fn parse_signal(path: &str, name: &str, arguments: &Variant) -> Option<Signal> {
         "Closed" => Signal::Closed { session },
         "PipeWireStreamAdded" => Signal::Node {
             stream: session,
-            node: first()?.get()?,
+            node: Some(first()?.get()?),
         },
         "MonitorsChanged" => Signal::MonitorsChanged,
         "PropertiesChanged" => Signal::CapsLock {

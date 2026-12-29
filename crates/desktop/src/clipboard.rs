@@ -1,11 +1,10 @@
 //! Clipboard text to and from the desktop, through pipes a program on the other end fills or empties.
 
 use crate::Msg;
-use crate::mutter::Remote;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -29,11 +28,9 @@ pub fn readable(types: &[String]) -> Option<&'static str> {
 }
 
 /// Reads the desktop's clipboard and passes the text on, all in the background.
-pub fn fetch(remote: Remote, mime: &'static str, to: Sender<Msg>) {
+pub fn fetch(pipe: impl FnOnce() -> io::Result<OwnedFd> + Send + 'static, to: Sender<Msg>) {
     background("clipboard-read", move || {
-        let text = remote
-            .selection_read(mime)
-            .and_then(|pipe| read(&mut pipe.into()));
+        let text = pipe().and_then(|pipe| read(&mut pipe.into()));
         match text {
             Ok(Some(text)) => {
                 // The main loop is gone only when the program is ending.
@@ -46,17 +43,17 @@ pub fn fetch(remote: Remote, mime: &'static str, to: Sender<Msg>) {
 }
 
 /// Answers a program that pastes the viewer's text.
-pub fn deliver(remote: Remote, serial: u32, text: Arc<str>) {
+pub fn deliver(
+    pipe: impl FnOnce() -> io::Result<OwnedFd> + Send + 'static,
+    text: Arc<str>,
+    finished: impl FnOnce(bool) + Send + 'static,
+) {
     background("clipboard-write", move || {
-        let written = remote
-            .selection_write(serial)
-            .and_then(|pipe| write(&mut pipe.into(), text.as_bytes()));
+        let written = pipe().and_then(|pipe| write(&mut pipe.into(), text.as_bytes()));
         if let Err(error) = &written {
             eprintln!("cannot hand over the clipboard: {error}");
         }
-        if let Err(error) = remote.selection_written(serial, written.is_ok()) {
-            eprintln!("cannot finish handing over the clipboard: {error}");
-        }
+        finished(written.is_ok());
     });
 }
 

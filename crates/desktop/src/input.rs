@@ -1,10 +1,10 @@
-//! Turns the viewer's input into Mutter's. It runs on its own thread, since typing a character the
+//! Turns the viewer's input into the desktop's. It runs on its own thread, since typing a character the
 //! layout lacks takes pauses that must not hold up the picture.
 
+use crate::compositor::Remote;
 use crate::keymap::{self, keysym};
 use crate::keys;
 use crate::monitors::Shot;
-use crate::mutter::Remote;
 use source::{Button, Command};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -85,7 +85,7 @@ impl Drop for Input {
     }
 }
 
-/// Where the hands press: Mutter, or a list in tests.
+/// Where the hands press: the compositor, or a list in tests.
 trait Desk {
     fn key(&self, code: u32, down: bool);
     fn keysym(&self, keysym: u32, down: bool);
@@ -95,6 +95,15 @@ trait Desk {
     fn wheel_smooth(&self, dx: f64, dy: f64);
     /// Whether the current layout can type a keysym.
     fn typable(&self) -> Box<dyn Fn(u32) -> bool>;
+    fn caps_lock(&self) -> Option<bool> {
+        None
+    }
+    fn set_caps_lock(&self, _on: bool) -> bool {
+        false
+    }
+    fn avoid_edges(&self) -> bool {
+        true
+    }
     fn pause(&self, time: Duration);
     /// Returns once everything before has arrived.
     fn settle(&self);
@@ -102,25 +111,46 @@ trait Desk {
 
 impl Desk for Remote {
     fn key(&self, code: u32, down: bool) {
-        Remote::key(self, code, down);
+        match self {
+            Self::Mutter(remote) => remote.key(code, down),
+            Self::Hyprland(remote) => remote.key(code, down),
+        }
     }
     fn keysym(&self, keysym: u32, down: bool) {
-        Remote::keysym(self, keysym, down);
+        match self {
+            Self::Mutter(remote) => remote.keysym(keysym, down),
+            Self::Hyprland(remote) => remote.keysym(keysym, down),
+        }
     }
     fn button(&self, code: i32, down: bool) {
-        Remote::button(self, code, down);
+        match self {
+            Self::Mutter(remote) => remote.button(code, down),
+            Self::Hyprland(remote) => remote.button(code, down),
+        }
     }
     fn pointer(&self, monitor: usize, at: (f64, f64)) {
-        Remote::pointer(self, monitor, at);
+        match self {
+            Self::Mutter(remote) => remote.pointer(monitor, at),
+            Self::Hyprland(remote) => remote.pointer(monitor, at),
+        }
     }
     fn wheel_notches(&self, axis: u32, notches: i32) {
-        Remote::wheel_notches(self, axis, notches);
+        match self {
+            Self::Mutter(remote) => remote.wheel_notches(axis, notches),
+            Self::Hyprland(remote) => remote.wheel_notches(axis, notches),
+        }
     }
     fn wheel_smooth(&self, dx: f64, dy: f64) {
-        Remote::wheel_smooth(self, dx, dy, FROM_A_WHEEL);
+        match self {
+            Self::Mutter(remote) => remote.wheel_smooth(dx, dy, FROM_A_WHEEL),
+            Self::Hyprland(remote) => remote.wheel_smooth(dx, dy),
+        }
     }
     fn typable(&self) -> Box<dyn Fn(u32) -> bool> {
-        match self.layout().and_then(|name| keymap::typable(&name)) {
+        let Self::Mutter(remote) = self else {
+            return Box::new(|_| true);
+        };
+        match remote.layout().and_then(|name| keymap::typable(&name)) {
             Some(symbols) => Box::new(move |symbol| symbols.contains(&symbol)),
             // Every Latin layout has ASCII, Enter and Tab.
             None => Box::new(|symbol| {
@@ -128,11 +158,30 @@ impl Desk for Remote {
             }),
         }
     }
+    fn caps_lock(&self) -> Option<bool> {
+        match self {
+            Self::Mutter(_) => None,
+            Self::Hyprland(remote) => remote.caps_lock(),
+        }
+    }
+    fn set_caps_lock(&self, on: bool) -> bool {
+        if let Remote::Hyprland(remote) = self {
+            remote.set_caps_lock(on);
+            return true;
+        }
+        false
+    }
+    fn avoid_edges(&self) -> bool {
+        matches!(self, Remote::Mutter(_))
+    }
     fn pause(&self, time: Duration) {
         std::thread::sleep(time);
     }
     fn settle(&self) {
-        Remote::settle(self);
+        match self {
+            Self::Mutter(remote) => remote.settle(),
+            Self::Hyprland(remote) => remote.settle(),
+        }
     }
 }
 
@@ -203,7 +252,7 @@ impl<D: Desk> Hands<D> {
         let Some((monitor, at)) = self.shot.aim(x, y) else {
             return;
         };
-        if self.on != Some(monitor) {
+        if self.on != Some(monitor) && self.desk.avoid_edges() {
             // GNOME stops a pointer that leaves a monitor beside the top bar or a hot corner, also one
             // that is told where to be. It stops it once on the way to a place clear of the edges.
             let clear = self.shot.parts[monitor].clear_of_edges(at);
@@ -256,7 +305,9 @@ impl<D: Desk> Hands<D> {
     }
 
     fn set_caps_lock(&mut self, on: bool) {
-        if self.caps_lock.load(Ordering::Relaxed) == on {
+        if self.desk.set_caps_lock(on) {
+            self.caps_lock.store(on, Ordering::Relaxed);
+        } else if self.caps_lock.load(Ordering::Relaxed) == on {
             self.caps_tried = None;
         } else if self.caps_tried != Some(on) {
             self.caps_tried = Some(on);
@@ -266,7 +317,10 @@ impl<D: Desk> Hands<D> {
     }
 
     fn text(&mut self, text: &str) {
-        let caps_lock = self.caps_lock.load(Ordering::Relaxed);
+        let caps_lock = self
+            .desk
+            .caps_lock()
+            .unwrap_or_else(|| self.caps_lock.load(Ordering::Relaxed));
         self.set_caps_lock(false);
         let held: Vec<u32> = CHANGES_TEXT
             .into_iter()

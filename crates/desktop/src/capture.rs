@@ -1,4 +1,4 @@
-//! Pictures of the monitor from PipeWire. Only the newest is kept: one the encoder had no time for is
+//! Pictures of the desktop. Only the newest is kept: one the encoder had no time for is
 //! worth nothing once the next is there.
 
 use crate::Msg;
@@ -18,8 +18,13 @@ pub enum Memory {
 }
 
 pub struct Capture {
-    pipeline: gst::Pipeline,
-    newest: Arc<Mutex<Option<gst::Sample>>>,
+    pipeline: Option<gst::Pipeline>,
+    newest: Newest,
+}
+
+#[derive(Clone, Default)]
+pub struct Newest {
+    slot: Arc<Mutex<Option<gst::Sample>>>,
 }
 
 impl Capture {
@@ -30,21 +35,14 @@ impl Capture {
         ))?;
         let sink = part::<gst_app::AppSink>(&pipeline, "out")?;
         sink.set_caps(Some(&wanted(memory)));
-        let newest = Arc::new(Mutex::new(None));
+        let newest = Newest::default();
         let slot = newest.clone();
         let sender = to.clone();
         sink.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |sink| {
                     let sample = sink.pull_sample().map_err(|_| gst::FlowError::Eos)?;
-                    let old = slot
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .replace(sample);
-                    if old.is_none() {
-                        // The main loop is gone only when the program is ending.
-                        let _ = sender.send(Msg::Captured { number });
-                    }
+                    slot.put(sample, &sender, number);
                     Ok(gst::FlowSuccess::Ok)
                 })
                 .build(),
@@ -52,16 +50,26 @@ impl Capture {
         report_errors(&pipeline, move |message| {
             let _ = to.send(Msg::CaptureFailed { number, message });
         })?;
-        let capture = Self { pipeline, newest };
-        capture
-            .pipeline
-            .set_state(gst::State::Playing)
-            .map_err(|error| error.to_string())?;
-        Ok(capture)
+        if let Err(error) = pipeline.set_state(gst::State::Playing) {
+            stop(&pipeline);
+            return Err(error.to_string());
+        }
+        Ok(Self {
+            pipeline: Some(pipeline),
+            newest,
+        })
+    }
+
+    pub fn wayland(newest: Newest) -> Self {
+        Self {
+            pipeline: None,
+            newest,
+        }
     }
 
     pub fn take(&self) -> Option<gst::Sample> {
         self.newest
+            .slot
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
@@ -70,7 +78,22 @@ impl Capture {
 
 impl Drop for Capture {
     fn drop(&mut self) {
-        stop(&self.pipeline);
+        if let Some(pipeline) = &self.pipeline {
+            stop(pipeline);
+        }
+    }
+}
+
+impl Newest {
+    pub fn put(&self, sample: gst::Sample, to: &Sender<Msg>, number: u64) {
+        let old = self
+            .slot
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .replace(sample);
+        if old.is_none() {
+            let _ = to.send(Msg::Captured { number });
+        }
     }
 }
 
@@ -166,5 +189,27 @@ pub fn report_errors(
 pub fn stop(pipeline: &gst::Pipeline) {
     if pipeline.set_state(gst::State::Null).is_err() {
         eprintln!("a pipeline did not stop");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_newest_picture_waits_and_wakes_the_reader_once() {
+        gst::init().unwrap();
+        let (to, from) = std::sync::mpsc::channel();
+        let newest = Newest::default();
+        let capture = Capture::wayland(newest.clone());
+        for n in [1, 2, 3] {
+            let buffer = gst::Buffer::from_slice(vec![0u8; n]);
+            newest.put(gst::Sample::builder().buffer(&buffer).build(), &to, 9);
+        }
+        assert!(matches!(from.try_recv(), Ok(Msg::Captured { number: 9 })));
+        assert!(from.try_recv().is_err());
+        let sample = capture.take().unwrap();
+        assert_eq!(sample.buffer().unwrap().size(), 3);
+        assert!(capture.take().is_none());
     }
 }
