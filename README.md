@@ -24,7 +24,7 @@ For Remote Desktop, the setup asks for a code. Make it in Site Manager: Clients,
 
 | Feature | |
 |---|---|
-| Remote Desktop | Opens the GNOME desktop, or a text console where there is no desktop. Full control or view only, several monitors, clipboard, an optional connection password. A locked screen asks for your password. |
+| Remote Desktop | Opens the GNOME or Hyprland desktop, or a text console where there is no desktop. Full control or view only, several monitors, clipboard, an optional connection password. A locked screen asks for your password. |
 | VPN | One click or one command. Split VPN to several places at once, and sites that ask for a second factor. |
 | WiFi and wired sign-in | Through NetworkManager. |
 | Drives | Mounts UniFi drives as folders. |
@@ -56,7 +56,8 @@ For VPN or WiFi before anyone signs in to the computer, use `sudo` or add `--com
 ## Requirements
 
 - Debian, Ubuntu or Arch Linux with systemd; tested on Debian 13, Ubuntu 26.10 and Arch Linux. x86-64, and arm64 on Debian and Ubuntu.
-- GNOME to show or share the desktop. Any other computer shows the text console.
+- GNOME or Hyprland to show the desktop for Remote Desktop; tested on Hyprland 0.56.2. Any other computer shows the text console.
+- GNOME for screen sharing.
 - NetworkManager for WiFi and wired sign-in.
 - A UniFi site you may manage, or an invitation to one.
 
