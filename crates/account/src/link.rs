@@ -181,7 +181,9 @@ fn setup(params: &Params) -> Result<Link> {
             .map_err(|_| Error::Link("its feature number is wrong"))?,
         None => 0,
     };
-    let cloud_http = if features & 1 == 0 {
+    // Some consoles announce the way through the cloud and leave out what it needs. Such a link still
+    // works on the console's own network.
+    let cloud_http = if features & 1 == 0 || (params.empty("tek") && params.empty("did")) {
         None
     } else {
         Some(CloudImport {
@@ -269,6 +271,10 @@ impl Params {
     fn get(&self, name: &str) -> Option<&str> {
         let (_, value) = self.0.iter().find(|(known, _)| known == name)?;
         Some(value.expose())
+    }
+
+    fn empty(&self, name: &str) -> bool {
+        self.get(name).is_none_or(str::is_empty)
     }
 
     fn need(&self, name: &'static str) -> Result<&str> {

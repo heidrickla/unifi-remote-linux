@@ -346,6 +346,29 @@ fn a_console_with_the_public_proxy_is_asked_on_port_443() {
 }
 
 #[test]
+fn a_link_that_leaves_out_the_cloud_signs_in_on_the_network_only() {
+    let setup = Setup::new();
+    let link = || {
+        let link = setup
+            .mock
+            .world(|world| world.console_link(|invite| invite.features = 7));
+        // Real consoles announce the cloud and send neither `tek` nor `did`.
+        let kept: Vec<&str> = link
+            .split("%26")
+            .filter(|part| !part.starts_with("tek%3D") && !part.starts_with("did%3D"))
+            .collect();
+        assert_eq!(kept.len(), link.split("%26").count() - 2);
+        kept.join("%26")
+    };
+    setup.done(Start::Link(&link()));
+    assert_eq!(setup.mock.seen(LAN_IMPORT).len(), 1);
+
+    setup.mock.fail(INFO, 1, Fault::Cut);
+    assert!(setup.account.sign_in(Start::Link(&link())).is_err());
+    assert!(setup.mock.seen(CLOUD_IMPORT).is_empty());
+}
+
+#[test]
 fn a_console_without_an_address_is_found_at_the_gateway() {
     let setup = Setup::new();
     setup
@@ -387,6 +410,28 @@ fn another_console_at_the_address_gets_nothing() {
     let error = setup.account.sign_in(Start::Link(&link)).unwrap_err();
     assert_eq!(error, Error::JoinNetwork(None));
     assert!(setup.mock.seen(LAN_IMPORT).is_empty());
+}
+
+#[test]
+fn a_console_that_shows_only_the_hash_of_its_id_is_recognized() {
+    let setup = Setup::new();
+    let link = setup.mock.world(|world| {
+        world.hashed_ids = true;
+        world.console_schema = "2.0".into();
+        world.console_link(|invite| invite.features = 0)
+    });
+    let site = setup.done(Start::Link(&link));
+    assert_eq!(site.0, CONSOLE);
+    let check = |id| {
+        setup
+            .account
+            .check_console(&site, names::CONSOLE, id, false)
+    };
+    assert!(check(CONSOLE).is_ok());
+    assert!(matches!(
+        check("std-console-9999"),
+        Err(Error::OtherConsole(_))
+    ));
 }
 
 #[test]
@@ -515,17 +560,21 @@ fn an_invitation_by_code_is_not_confirmed() {
 }
 
 #[test]
-fn an_old_console_is_refused_on_the_network() {
-    let setup = Setup::new();
-    setup
-        .mock
-        .world(|world| world.console_schema = "2.0".into());
-    let link = setup
-        .mock
-        .world(|world| world.console_link(|invite| invite.features = 0));
-    let error = setup.account.sign_in(Start::Link(&link)).unwrap_err();
-    assert!(error.to_string().contains("too old"), "{error}");
-    assert!(setup.account.status().is_empty());
+fn an_old_console_signs_in_without_being_confirmed() {
+    for schema in ["2.0", ""] {
+        let setup = Setup::new();
+        setup
+            .mock
+            .world(|world| world.console_schema = schema.into());
+        let link = setup
+            .mock
+            .world(|world| world.console_link(|invite| invite.features = 0));
+        let site = setup.done(Start::Link(&link));
+        assert!(!setup.mock.world(|world| world.only_issued().confirmed));
+        assert_eq!(setup.mock.seen(LAN_IMPORT).len(), 1);
+        let services = setup.account.credential(&site).unwrap().services();
+        assert!(!services.vpn.is_empty());
+    }
 }
 
 #[test]

@@ -85,6 +85,8 @@ pub struct World {
     /// The id the console answers with.
     pub console_id: String,
     pub console_schema: String,
+    /// Links and the console show only the hash of its id.
+    pub hashed_ids: bool,
     /// Consoles that answer with another id, by their address.
     pub(crate) consoles_at: BTreeMap<Ipv4Addr, String>,
     pub is_enterprise: bool,
@@ -132,6 +134,7 @@ impl World {
             lasts_ms: 12 * 60 * 60 * 1000,
             console_id: "std-console-0001".into(),
             console_schema: "2.2".into(),
+            hashed_ids: false,
             consoles_at: BTreeMap::new(),
             is_enterprise: false,
             shared: Shared::Any,
@@ -227,12 +230,20 @@ impl World {
         link
     }
 
+    pub fn public_id(&self, id: &str) -> String {
+        if self.hashed_ids {
+            seal::hash(id)
+        } else {
+            id.to_owned()
+        }
+    }
+
     fn link_of(&self, invite: &ConsoleInvite) -> String {
         let mut parts = vec![
             ("a", names::CLOUD.to_owned()),
             ("id", invite.id.clone()),
             ("t", seal::link_value(&invite.id, &invite.token)),
-            ("sid", self.console_id.clone()),
+            ("sid", self.public_id(&self.console_id)),
             ("ft", invite.features.to_string()),
             ("v", "4.1".into()),
         ];

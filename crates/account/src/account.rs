@@ -44,7 +44,8 @@ const SIGN_OUT_LATER: Duration = Duration::from_secs(60 * 60);
 const MINUTE_MS: i64 = 60_000;
 /// Minutes before the end at which a person is warned.
 const WARNINGS: [i64; 2] = [20, 60];
-/// The oldest console answer that can be confirmed.
+/// The oldest console answer that can be confirmed. An older one counts as it is, as in UniFi's own
+/// apps. A Dream Machine Pro Max still sent such an answer in December 2026.
 const CONFIRMED_SINCE: (u32, u32) = (2, 1);
 
 const DEVICE: &str = "device";
@@ -708,10 +709,6 @@ impl Account {
         };
         let near = self.find_console(link, cancel).and_then(|(address, pin)| {
             let (user, parts) = import(Some((address, pin.clone())))?;
-            if version(&parts.2.schema_version) < CONFIRMED_SINCE {
-                let what = "the console's software is too old for this app";
-                return Err(Error::Answer(address.to_string(), what));
-            }
             Ok((user, parts, Some((address, pin))))
         });
         let (user, (key, cloud_key, answer), at) = match near {
@@ -737,6 +734,10 @@ impl Account {
             console_config_version,
             ..
         } = answer;
+        // On the network, a console that states no version is an old one.
+        let confirmable = version(&schema_version) >= CONFIRMED_SINCE
+            || (at.is_none() && schema_version.is_empty());
+        log::info!("the console answered with schema version {schema_version:?}");
         let record = SiteRecord {
             id: SiteId(String::new()),
             route: Route::Cloud {
@@ -760,12 +761,12 @@ impl Account {
         };
         let credential = record.credential()?;
         if let Some(expected) = &link.console
-            && *expected != credential.global.standard_id
+            && !names_console(expected, &credential.global.standard_id)
         {
             return Err(Error::OtherWorkspace);
         }
         // Until the cloud has confirmed it, the import does not count and nothing is kept.
-        if version(&record.schema) >= CONFIRMED_SINCE && !link.by_code {
+        if confirmable && !link.by_code {
             let pass = record.cloud_pass().ok_or(Error::Internal("no cloud"))?;
             self.client.confirm(&pass, &link.id, cancel)?;
         }
@@ -831,7 +832,7 @@ impl Account {
             known.map(|known| known.pin.clone())
         };
         match self.client.identify(address, public_proxy, known, cancel) {
-            Ok((identity, pin)) if identity.standard_id == console => Ok(pin),
+            Ok((identity, pin)) if names_console(&identity.standard_id, console) => Ok(pin),
             Ok(_) => Err(Error::OtherConsole(address)),
             Err(error) => {
                 let mut state = self.state();
@@ -1556,6 +1557,12 @@ fn keep_version(kept: &mut Value, new: Value) {
     if !new.is_null() {
         *kept = new;
     }
+}
+
+/// Whether what a link or a console says in public stands for this console's id. Some show the id
+/// itself, others only its hash, and the credential always has the id.
+fn names_console(public: &str, id: &str) -> bool {
+    public == id || public == crypto::to_base64(&crypto::sha256(id.as_bytes()))
 }
 
 /// `2.1` as numbers; anything else is older than every version.

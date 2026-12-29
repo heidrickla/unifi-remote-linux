@@ -342,7 +342,7 @@ fn signed_echo(world: &World, request: &Request) -> Reply {
 fn console(world: &mut World, request: &Request, path: &str) -> Reply {
     match (request.method.as_str(), path) {
         ("GET", "/api/v2/identity/info") => Reply::ok(json!({
-            "standard_id": crate::nas::id_at(world, request),
+            "standard_id": world.public_id(&crate::nas::id_at(world, request)),
             "console_id": "console-0001",
             "running": true,
             "service_status": "running",

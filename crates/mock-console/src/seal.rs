@@ -35,6 +35,11 @@ fn seal(key: &[u8; 32], text: &[u8]) -> Vec<u8> {
     [nonce.as_slice(), &sealed].concat()
 }
 
+/// An id as consoles show it in public.
+pub fn hash(id: &str) -> String {
+    base64(&Sha256::digest(id.as_bytes()))
+}
+
 /// `t` and `tek` of a setup link.
 pub fn link_value(link_id: &str, text: &str) -> String {
     let key: [u8; 32] = Sha256::digest(link_id.as_bytes()).into();
