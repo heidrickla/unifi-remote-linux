@@ -1,0 +1,24 @@
+#!/bin/bash
+# Puts the UniFi Remote widget on this person's Omarchy bar, or takes it off with --remove.
+set -euo pipefail
+id=io.github.mattvv.unifi-remote
+from=${UNIFI_REMOTE_WIDGET:-/usr/share/unifi-remote/omarchy/$id}
+to=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/$id
+
+if [[ ${1:-} == --remove ]]; then
+    omarchy plugin disable "$id"
+    if [[ -L $to ]]; then rm "$to"; fi
+    exit
+fi
+if [[ -e $to && ! -L $to ]]; then
+    echo "$to is there already and is not a link to this package. Move it away first." >&2
+    exit 1
+fi
+mkdir -p "${to%/*}"
+ln -sfn "$from" "$to"
+# The shell notices a new widget a moment after it appears.
+for _ in {1..20}; do
+    if omarchy plugin list | grep -q "^$id "; then break; fi
+    sleep 0.3
+done
+omarchy bar put "$id" --before omarchy.network

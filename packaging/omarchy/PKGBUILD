@@ -1,0 +1,27 @@
+# build.sh fills in the version and the sums and runs this.
+pkgname=unifi-remote-omarchy
+pkgrel=${PKGREL:-1}
+pkgdesc="UniFi Remote Desktop, VPN, WiFi and drives for Omarchy, with Hyprland and a bar widget (unofficial)"
+arch=(x86_64)
+url="https://github.com/mattvv/unifi-remote-linux"
+license=(MIT)
+depends=(glibc gcc-libs pam systemd util-linux glib2 gstreamer gst-plugins-base gst-plugins-base-libs
+         gst-plugins-bad-libs gst-plugin-pipewire gtk4 hicolor-icon-theme libadwaita libx11 libxkbcommon
+         pango polkit wayland)
+optdepends=('networkmanager: WiFi and wired sign-in'
+            'nftables: split VPN'
+            'cifs-utils: drives of the computer itself'
+            'gvfs-smb: drives of a person on a desktop'
+            'gst-plugins-ugly: H.264 without a graphics card that encodes it'
+            'gst-plugin-va: H.264 on AMD and Intel graphics')
+provides=("unifi-remote=$pkgver" "unifi-remote-desktop=$pkgver")
+conflicts=(unifi-remote unifi-remote-desktop)
+backup=(etc/pam.d/unifi-remote-agent)
+install=unifi-remote-omarchy.install
+source=(files.tar unifi-remote-omarchy.install)
+noextract=(files.tar)
+options=(!strip !debug)
+
+package() {
+    bsdtar -xf "$srcdir/files.tar" -C "$pkgdir"
+}

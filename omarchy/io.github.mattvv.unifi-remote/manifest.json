@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.mattvv.unifi-remote",
+  "name": "UniFi Remote",
+  "version": "0.1.0",
+  "author": "Matt Van",
+  "license": "MIT",
+  "description": "UniFi Remote Desktop and VPN in the Omarchy bar, for unifi-remote-linux (unofficial).",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "UniFi Remote",
+    "description": "See who is connected, stop them, and switch the UniFi VPN",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
