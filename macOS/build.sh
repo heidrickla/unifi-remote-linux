@@ -3,18 +3,27 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export MACOSX_DEPLOYMENT_TARGET=15.0
 export CARGO_PROFILE_DEV_DEBUG=0
-[[ "$(uname -m)" == x86_64 ]] || { echo "Build on an Intel Mac"; exit 1; }
+[[ "$(uname -s)" == Darwin ]] || { echo "Build on macOS"; exit 1; }
+arch=$(uname -m)
+case "$arch" in
+    arm64) rust_target=aarch64-apple-darwin ;;
+    x86_64) rust_target=x86_64-apple-darwin ;;
+    *) echo "Unsupported macOS architecture: $arch"; exit 1 ;;
+esac
+[[ "$(rustc -vV | sed -n 's/^host: //p')" == "$rust_target" ]] || {
+    echo "Install native Rust for $arch"; exit 1;
+}
 # Keep local workspace and dependency paths out of Rust panic messages and C asserts.
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
 rustup_home=${RUSTUP_HOME:-$HOME/.rustup}
 export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$rustup_home=/rustup --remap-path-prefix=$PWD=/source"
 export CFLAGS="${CFLAGS:+$CFLAGS }-ffile-prefix-map=$cargo_home=/cargo -ffile-prefix-map=$PWD=/source"
-cargo build --locked -p remote-native --features remote-native/northstar
+cargo build --locked -p remote-native --features remote-native/northstar --target "$rust_target"
 out=${OUT_DIR:-dist}
 bundle="$out/Northstar.app/Contents"
 mkdir -p "$bundle"/{MacOS,Resources}
-swiftc -O -target x86_64-apple-macosx15.0 macOS/*.swift -o "$bundle/MacOS/Northstar"
-install -m 755 target/debug/remote-native "$bundle/MacOS/remote-native"
+swiftc -O -target "${arch}-apple-macosx15.0" macOS/*.swift -o "$bundle/MacOS/Northstar"
+install -m 755 "${CARGO_TARGET_DIR:-target}/$rust_target/debug/remote-native" "$bundle/MacOS/remote-native"
 # Render each standard point size at both display scales before signing.
 icons=$(mktemp -d)
 trap 'rm -rf "$icons"' EXIT

@@ -69,11 +69,13 @@ async fn act(service: &Arc<Service>, action: Action) -> Result<(), Refusal> {
         Action::Pause => service.close(true).await,
         Action::Resume => service.close(false).await,
         Action::ViewOnly { enabled } => {
-            // Input is negotiated when capture starts. End the old session before switching to view-only.
+            // Publish the new policy before ending an existing session.
+            // A new viewer must never inherit the previous input grant.
+            service.change(|s| s.view_only = enabled)?;
             if enabled && service.status().session.is_some() {
                 service.order(Order::Stop).await;
             }
-            service.change(|s| s.view_only = enabled)
+            Ok(())
         }
     }
 }
@@ -122,7 +124,7 @@ async fn main() -> io::Result<()> {
     }
     let (tx, rx) = oneshot::channel();
     service.order(Order::Quit(tx)).await;
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(4), rx).await;
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(11), rx).await;
     Ok(())
 }
 

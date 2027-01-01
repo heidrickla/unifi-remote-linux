@@ -113,6 +113,12 @@ final class Host: ObservableObject {
     }
     func finish() {
         try? commands.fileHandleForWriting.close()
+        // EOF is the normal shutdown signal. Give the peer and display worker
+        // time to release held inputs before falling back to termination.
+        let deadline = Date().addingTimeInterval(12)
+        while daemon.isRunning && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
         if daemon.isRunning { daemon.terminate() }
     }
 }
@@ -175,7 +181,7 @@ struct Panel: View {
                     permission("Bedienungshilfen",host.control,"Privacy_Accessibility")
                 }.padding(6)
             }
-            Text("Experimenteller Intel-Build · Unabhängiges Projekt\nNur Hauptbildschirm der aktiven Anmeldung. Beenden trennt den Zugriff.").font(.callout).foregroundStyle(.secondary)
+            Text("Experimenteller macOS-Build · Unabhängiges Projekt\nNur Hauptbildschirm der aktiven Anmeldung. Beenden trennt den Zugriff.").font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button("Status prüfen") { host.check() }
                 Spacer()

@@ -1,8 +1,8 @@
 <img src="Northstar.png" width="100" alt="Northstar">
 
-# Northstar for Intel Macs
+# Northstar for macOS
 
-Experimental, unofficial Remote Desktop host for macOS 15 on x86_64.
+Experimental, unofficial Remote Desktop host for macOS 15+ on Intel (x86-64) and Apple Silicon (arm64). Originally contributed by [MephistoJB](https://github.com/MephistoJB).
 Linux keeps the upstream application. Both targets compile the same Rust
 pairing, relay, WebRTC, session and video packetization sources. The Mac
 target uses SwiftUI, ScreenCaptureKit, VideoToolbox and Quartz events.
@@ -12,7 +12,7 @@ The optional `northstar` Cargo feature enables the Mac executable. The bundle sc
 
 ## Build and check
 
-Use an Intel Mac with the macOS 15 SDK, Swift 6, current stable Rust,
+Use a Mac with the macOS 15 SDK (or newer), Swift 6, native Rust (matching the CPU architecture),
 CMake and Python 3. Run from the repository root in a local directory.
 
 ```sh
@@ -25,7 +25,7 @@ python3 macOS/smoke.py "$out/Northstar.app"
 echo "$out/Northstar.app"
 ```
 
-The bundle is signed ad hoc for local development. Move it to Applications
+The bundle is signed ad hoc for local development, not notarized or Developer ID signed. Move it to Applications
 before granting permissions. Rebuilding may require granting permissions again.
 
 ## Use and limits
@@ -42,6 +42,11 @@ supported. There is no login service, clipboard sync or lock-screen control.
 
 ## Install and update
 
+Use the matching architecture ZIP from a release once offered, or the build above.
+Check the archived ZIP against the release SHA256SUMS. The app is ad hoc signed;
+macOS installation may require explicitly opening the verified app through System Settings.
+Do not disable Gatekeeper or the operating system's security checks globally.
+
 1. Quit Northstar and save a copy of the previous app outside Applications.
 2. Copy the complete bundle to `/Applications/Northstar.app` and launch it.
 3. In System Settings → Privacy & Security, grant Screen & System Audio Recording and Accessibility. The German UI labels are *Bildschirmaufnahme* and *Bedienungshilfen*.
@@ -52,7 +57,7 @@ To roll back, quit the app, restore the saved bundle and repeat the permission c
 
 ## Verify the connection
 
-The automated tests use a local mock through the WebRTC offer. The smoke test checks the signed bundle, all icon sizes, both Intel binaries, the display worker launch guard, a synthetic H.264 keyframe and invalid input handling. Neither test sends screen contents to a remote viewer.
+The automated tests use a local mock through the WebRTC offer. The smoke test checks the signed bundle, all icon sizes, both native binaries, the display worker launch guard, a synthetic H.264 keyframe and invalid input handling. Neither test sends screen contents to a remote viewer.
 
 For a live check, connect from another device using Site Manager. Confirm that a moving window updates, click in a blank document and enter a test word. Enable *Nur ansehen*, reconnect and confirm input is blocked. Finally pause access and verify that the viewer disconnects. Repeat after changing the encoder or relay behavior.
 
@@ -76,4 +81,4 @@ This release adds the app icon, software H.264 encoding, macOS relay keepalives 
 
 ## Continuous integration
 
-The [CI workflow](../.github/workflows/ci.yml) runs on pushes to `main` and `native-macos`, and on pull requests into `main`. The Linux job checks the workspace and runs agent, mock, protocol and source tests. The Intel Mac job builds the mock first, checks the optional executable with Clippy, runs the shared tests and verifies the local bundle. Neither job publishes a release or uses device credentials.
+The [CI workflow](../.github/workflows/ci.yml) runs on pushes and pull requests into `main`. Linux checks the workspace and runs agent, mock, protocol and source tests. The [macOS workflow](../.github/workflows/macos.yml) runs on both Intel and Apple Silicon, builds the mock, checks the optional executable with Clippy, runs the shared tests and verifies the signed bundle. CI retains an architecture-specific ZIP; tagged release builds include both ZIPs in the existing draft-release workflow. Neither CI nor release tests use device credentials or capture real screens. Actual Site Manager sessions and macOS privacy prompts must be checked on a real Mac.

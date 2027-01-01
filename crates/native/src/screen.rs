@@ -3,7 +3,7 @@ use source::{Codec, Command, Event, Frame, FromSource, View, read_from_source, w
 use std::{
     io,
     process::{Child, Stdio},
-    sync::{Arc, mpsc as threads},
+    sync::{Arc, Mutex, mpsc as threads},
     thread,
     time::{Duration, Instant},
 };
@@ -43,6 +43,7 @@ pub struct Shown {
 
 /// A running source.
 pub struct Screen {
+    child: Arc<Mutex<Child>>,
     commands: Arc<threads::Sender<Command>>,
     gone: oneshot::Receiver<()>,
 }
@@ -68,6 +69,7 @@ impl Screen {
             .spawn()?;
         let socket = child.stdout.take().unwrap();
         let mut writer = child.stdin.take().unwrap();
+        let child = Arc::new(Mutex::new(child));
         // Separate the blocking command and video pipes so a slow frame cannot stall the sender.
         let (commands, to_write) = threads::channel();
         let commands = Arc::new(commands);
@@ -81,14 +83,15 @@ impl Screen {
             }
         });
         let (gone_now, gone) = oneshot::channel();
+        let worker = Arc::clone(&child);
         thread::spawn(move || {
             forward(socket, source, &events, &frames);
-            if let Err(error) = reap(child) {
+            if let Err(error) = reap(&worker) {
                 log::warn!("the desktop helper: {error}");
             }
             let _ = gone_now.send(());
         });
-        Ok(Self { commands, gone })
+        Ok(Self { child, commands, gone })
     }
 
     pub fn send(&self, command: Command) {
@@ -97,14 +100,19 @@ impl Screen {
     }
 
     /// Has the source release everything and waits until it is gone.
-    pub async fn stop(self) {
+    pub async fn stop(mut self) {
         self.send(Command::Stop);
-        let Self { commands, gone } = self;
-        // Closes our side once everything is written.
-        drop(commands);
-        let left = tokio::time::timeout(PATIENCE, gone).await;
-        if left.is_err() {
+        if tokio::time::timeout(PATIENCE, &mut self.gone).await.is_err() {
             log::warn!("the screen source did not stop in time");
+        }
+        // Drop is the final guard, including cancellation and blocked output.
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        if let Err(error) = terminate(&self.child) {
+            log::warn!("terminating the screen source: {error}");
         }
     }
 }
@@ -144,15 +152,41 @@ fn forward(
     let _ = events.blocking_send(None);
 }
 
-fn reap(mut child: Child) -> io::Result<()> {
+fn terminate(child: &Mutex<Child>) -> io::Result<()> {
+    let mut child = child.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if child.try_wait()?.is_none() {
+        child.kill()?;
+        child.wait()?;
+    }
+    Ok(())
+}
+
+fn reap(child: &Mutex<Child>) -> io::Result<()> {
     let end = Instant::now() + Duration::from_secs(2);
-    while child.try_wait()?.is_none() {
+    loop {
+        if child.lock().unwrap_or_else(std::sync::PoisonError::into_inner).try_wait()?.is_some() {
+            return Ok(());
+        }
         if Instant::now() > end {
-            child.kill()?;
-            child.wait()?;
-            break;
+            return terminate(child);
         }
         thread::sleep(Duration::from_millis(20));
     }
-    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropping_screen_reaps_an_unresponsive_worker() {
+        // A disposable local process, not a captured desktop.
+        let child = std::process::Command::new("/bin/sleep").arg("60").spawn().unwrap();
+        let child = Arc::new(Mutex::new(child));
+        let (commands, _reader) = threads::channel();
+        let (_done, gone) = oneshot::channel();
+        let screen = Screen { child: Arc::clone(&child), commands: Arc::new(commands), gone };
+        drop(screen);
+        assert!(child.lock().unwrap().try_wait().unwrap().is_some());
+    }
 }

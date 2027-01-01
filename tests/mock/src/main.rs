@@ -163,7 +163,8 @@ async fn register(State(mock): State<Shared>, headers: HeaderMap, body: Bytes) -
         mock.fault("register: arch");
     }
     for capability in ["desktop", "input", "clipboard", "privilegedControl"] {
-        if !body["capabilities"][capability].is_boolean() {
+        let expected = !cfg!(target_os = "macos") || matches!(capability, "desktop" | "input");
+        if body["capabilities"][capability].as_bool() != Some(expected) {
             mock.fault(format!("register: {capability}"));
         }
     }

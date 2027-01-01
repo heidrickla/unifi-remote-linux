@@ -53,7 +53,9 @@ final class Input {
             guard let x = data["x"] as? Double, let y = data["y"] as? Double else { return }
             // The viewer sends fractions of the encoded image. Quartz expects logical display points.
             let bounds = CGDisplayBounds(CGMainDisplayID())
-            point = CGPoint(x:min(1,max(0,x))*(bounds.width-1), y:min(1,max(0,y))*(bounds.height-1))
+            guard x.isFinite, y.isFinite, bounds.width > 0, bounds.height > 0 else { return }
+            point = CGPoint(x:bounds.minX + min(1,max(0,x))*(bounds.width-1),
+                            y:bounds.minY + min(1,max(0,y))*(bounds.height-1))
             let id = buttons.min() ?? 0
             let drag: [CGEventType] = [.leftMouseDragged,.rightMouseDragged,.otherMouseDragged]
             post(CGEvent(mouseEventSource:nil,mouseType:buttons.isEmpty ? .mouseMoved : drag[Int(id)],

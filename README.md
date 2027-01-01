@@ -1,5 +1,10 @@
 # UniFi for Linux (unofficial)
-> This fork adds [Northstar for Intel macOS](macOS/README.md), an experimental Remote Desktop host sharing the Linux protocol core. The guide below covers Linux.
+[Northstar for macOS](macOS/README.md) is an experimental native Remote Desktop host contributed by [MephistoJB](https://github.com/MephistoJB). It uses the same Rust protocol core. Linux retains the full suite below.
+
+| Platform | Host features |
+|---|---|
+| Linux (x86-64 / ARM64) | Remote Desktop, VPN, WiFi, drives, attended screen sharing |
+| macOS 15+ (Intel / Apple Silicon) | Main-display Remote Desktop, view-only or input control, optional connection password; no console, lock-screen control, clipboard, VPN, WiFi, drives or attended sharing |
 
 One Linux app for what UniFi Endpoint does on Windows and macOS: open the computer from UniFi Site Manager, join the site's VPN and WiFi, reach its drives, and share the screen.
 
@@ -12,7 +17,7 @@ It works on a desktop and on a server that only has a text console.
 
 ## Install
 
-On Debian, Ubuntu or Arch Linux:
+On macOS, see [Northstar installation and verification](macOS/README.md). On Debian, Ubuntu or Arch Linux:
 
     curl -fsSLO https://github.com/heidrickla/unifi-remote-linux/releases/latest/download/install.sh
     sudo sh install.sh
@@ -87,7 +92,7 @@ Please steal this code. If any of it helps you ship Linux support in UniFi Endpo
 
 ## Not affiliated
 
-This is an independent project. Ubiquiti does not make, support or endorse it, and a change on their side can break it. UniFi and Ubiquiti are trademarks of Ubiquiti Inc. The repository holds none of their code or files, and the app names itself honestly to their service: as this app, on Linux.
+This is an independent project. Ubiquiti does not make, support or endorse it, and a change on their side can break it. UniFi and Ubiquiti are trademarks of Ubiquiti Inc. The repository holds none of their code or files, and the app names itself honestly to their service: as this app on the actual host platform.
 
 ## License
 
