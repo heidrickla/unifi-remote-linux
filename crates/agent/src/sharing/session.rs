@@ -9,8 +9,8 @@ use super::{
 use crate::{
     logind::Desktop,
     peer::{Channel, Peer, PeerEvent, Purpose},
-    screen::{Kind, Screen, Sources},
-    session::{SCREEN_LOCKED, lock_again, unlock},
+    screen::{Kind, Screen, Sources, lock_again, unlock},
+    session::SCREEN_LOCKED,
     video::{self, Stream},
 };
 use connect::sharing::{Order, Said};

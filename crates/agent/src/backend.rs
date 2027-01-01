@@ -4,8 +4,7 @@ use crate::{machine, tls};
 use proto::{
     Secret,
     setup::{
-        AccessKeyRequired, Capabilities, PLATFORM, Redeem, Redeemed, Refusal, Register, Registered,
-        is_loopback,
+        AccessKeyRequired, PLATFORM, Redeem, Redeemed, Refusal, Register, Registered, is_loopback,
     },
     strict,
 };
@@ -169,12 +168,7 @@ impl Backend {
         let body = Register {
             registration_token: token,
             agent: machine::agent(),
-            capabilities: Capabilities {
-                desktop: true,
-                input: true,
-                clipboard: true,
-                privileged_control: true,
-            },
+            capabilities: machine::CAPABILITIES,
             mac_addresses: addresses,
             access_key_required: password,
         };

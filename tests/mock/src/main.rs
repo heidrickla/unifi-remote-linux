@@ -21,6 +21,16 @@ use std::{
 };
 use tokio::{net::TcpListener, sync::mpsc};
 
+const PLATFORM: &str = if cfg!(target_os = "macos") {
+    "macos"
+} else {
+    "linux"
+};
+const AGENT_PREFIX: &str = if cfg!(target_os = "macos") {
+    "Northstar/"
+} else {
+    "unifi-remote-linux/"
+};
 const DEVICE: &str = "aa:bb:cc:dd:ee:ff";
 const TOKEN: &str = "mock-credential";
 const HEARTBEAT: u64 = 2;
@@ -99,7 +109,7 @@ fn read(mock: &mut Mock, headers: &HeaderMap, body: &Bytes) -> Value {
             .and_then(|v| v.to_str().ok())
             .unwrap_or("")
     };
-    if !header("user-agent").starts_with("unifi-remote-linux/") {
+    if !header("user-agent").starts_with(AGENT_PREFIX) {
         mock.fault("User-Agent");
     }
     if header("accept") != "application/json" || !header("cache-control").contains("no-store") {
@@ -117,7 +127,7 @@ fn read(mock: &mut Mock, headers: &HeaderMap, body: &Bytes) -> Value {
 async fn redeem(State(mock): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {
     let mock = &mut *lock(&mock);
     let body = read(mock, &headers, &body);
-    if body["platform"] != "linux" {
+    if body["platform"] != PLATFORM {
         mock.fault("redeem: platform");
     }
     let addresses = body["macAddresses"].as_array().cloned().unwrap_or_default();
@@ -146,14 +156,15 @@ async fn register(State(mock): State<Shared>, headers: HeaderMap, body: Bytes) -
             (1..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit() || b == b'.')
         })
     };
-    if !digits(&agent["version"]) || !digits(&agent["osVersion"]) || agent["platform"] != "linux" {
+    if !digits(&agent["version"]) || !digits(&agent["osVersion"]) || agent["platform"] != PLATFORM {
         mock.fault("register: agent");
     }
     if !matches!(agent["arch"].as_str(), Some("x64" | "arm64")) {
         mock.fault("register: arch");
     }
     for capability in ["desktop", "input", "clipboard", "privilegedControl"] {
-        if !body["capabilities"][capability].is_boolean() {
+        let expected = !cfg!(target_os = "macos") || matches!(capability, "desktop" | "input");
+        if body["capabilities"][capability].as_bool() != Some(expected) {
             mock.fault(format!("register: {capability}"));
         }
     }

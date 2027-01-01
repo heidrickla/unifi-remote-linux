@@ -257,6 +257,7 @@ pub fn parameters(codec: Codec, format_line: bool) -> RTCRtpCodecParameters {
 
 /// H.264 as screen sharing describes it: a larger picture, and no estimate of the network's rate, since
 /// its quality goes in steps.
+#[cfg(any(target_os = "linux", test))]
 pub fn for_screen_sharing() -> RTCRtpCodecParameters {
     let mut parameters = parameters(Codec::H264, true);
     let codec = &mut parameters.rtp_codec;

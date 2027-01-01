@@ -3,7 +3,11 @@
 use crate::{IceServer, Malformed, Secret, is_name, malformed};
 use serde::{Deserialize, Serialize};
 
-pub const PLATFORM: &str = "linux";
+pub const PLATFORM: &str = if cfg!(target_os = "macos") {
+    "macos"
+} else {
+    "linux"
+};
 const LINK_PATH: &str = "/s/remote-desktop";
 
 /// The one-use code from Site Manager, given as it is or as the link that carries it.
@@ -223,7 +227,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_value(&body).unwrap(),
-            json!({"code": "c", "platform": "linux"})
+            json!({"code": "c", "platform": PLATFORM})
         );
         let addresses = ["aa:bb:cc:dd:ee:ff".to_owned()];
         body.mac_addresses = &addresses;

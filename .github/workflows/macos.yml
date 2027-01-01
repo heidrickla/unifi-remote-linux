@@ -1,0 +1,47 @@
+# Build and exercise the native app with local fixtures only.
+name: macOS host
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Northstar (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: macos-15-intel }
+          - { arch: arm64, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: test "$(uname -m)" = "${{ matrix.arch }}"
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - run: cargo fmt --check
+      - run: cargo build --locked -p mock --bin mock
+      - run: cargo clippy --locked -p remote-native --features northstar --all-targets -- -D warnings
+      - run: cargo test --locked -p remote-native --features remote-native/northstar -p proto -p source
+      - name: Verify the signed app without pairing or capturing a screen
+        run: |
+          OUT_DIR="$RUNNER_TEMP" bash macOS/build.sh
+          python3 macOS/smoke.py "$RUNNER_TEMP/Northstar.app"
+      - name: Archive the native app
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent "$RUNNER_TEMP/Northstar.app" "dist/unifi-remote-northstar-macos-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: packages-macos-${{ matrix.arch }}
+          path: dist/unifi-remote-northstar-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error

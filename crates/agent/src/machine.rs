@@ -3,6 +3,14 @@
 use proto::setup::{Agent, PLATFORM, mac_address, version_field};
 use std::{fs, path::Path};
 
+pub const CAPABILITIES: proto::setup::Capabilities = proto::setup::Capabilities {
+    desktop: true,
+    input: true,
+    clipboard: true,
+    privileged_control: true,
+};
+pub const RELAY_PING: Option<std::time::Duration> = None;
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The most addresses a pairing may name.
 const MAX_ADDRESSES: usize = 64;

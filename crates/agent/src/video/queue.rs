@@ -48,6 +48,7 @@ pub fn channel(priority: Priority) -> (Feed, Frames) {
 }
 
 impl Feed {
+    #[cfg(target_os = "linux")]
     pub fn priority(&self) -> Priority {
         self.queue
             .lock()

@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   check:
+    name: Linux regression checks
     runs-on: ubuntu-24.04
     container: rust:1.100.1-trixie
     timeout-minutes: 45
@@ -39,4 +40,8 @@ jobs:
           cargo fetch --locked
           cargo deny --locked check
       - run: cargo clippy --locked --offline --workspace --all-targets -- -D warnings
-      - run: cargo test --locked --offline -p unifi-remote-agent -p mock
+      - run: cargo test --locked --offline -p unifi-remote-agent -p mock -p proto -p source
+
+  northstar:
+    name: macOS host
+    uses: ./.github/workflows/macos.yml

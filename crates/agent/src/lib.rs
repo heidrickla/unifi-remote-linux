@@ -3,29 +3,22 @@
 //!
 //! It is one program. What the settings window shares with it is public here.
 
-mod backend;
+mod remote;
+use remote::{
+    backend, codec, link, network, peer, rate, service, session, shortcut, store, tls, video,
+};
+
 mod channel;
 mod cli;
-mod codec;
 mod control;
-mod link;
 mod lock;
 mod logging;
 mod logind;
 mod machine;
-mod network;
 mod pam;
-mod peer;
-mod rate;
 mod screen;
-mod service;
-mod session;
 pub mod setup;
 mod sharing;
-mod shortcut;
-mod store;
-mod tls;
-mod video;
 pub mod words;
 
 pub use cli::{Client, connect_patiently, monitor_words, source_words};

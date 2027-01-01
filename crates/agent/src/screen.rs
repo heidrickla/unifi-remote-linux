@@ -28,6 +28,30 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot};
 
+/// Has logind unlock the desktop, and waits until it says that it is.
+pub async fn unlock(sources: &Sources, desktop: &Desktop) -> io::Result<()> {
+    let (logind, wanted) = (sources.logind.clone(), desktop.session.clone());
+    let opened = tokio::task::spawn_blocking(move || {
+        logind.unlock(&wanted)?;
+        for _ in 0..50 {
+            match logind.desktop() {
+                Some(now) if now.session == wanted && !now.locked => return Ok(()),
+                _ => std::thread::sleep(Duration::from_millis(100)),
+            }
+        }
+        Err(io::Error::other("it stayed locked"))
+    });
+    opened.await?
+}
+
+pub async fn lock_again(sources: &Sources, desktop: Desktop) {
+    let logind = sources.logind.clone();
+    let locked = tokio::task::spawn_blocking(move || logind.lock(&desktop.session)).await;
+    if !matches!(locked, Ok(Ok(()))) {
+        log::error!("the screen could not be locked again");
+    }
+}
+
 /// The desktop helper, which a package puts beside this program.
 pub const HELPER: &str = "unifi-remote-agent-desktop";
 /// Where the desktop helper finds its socket.

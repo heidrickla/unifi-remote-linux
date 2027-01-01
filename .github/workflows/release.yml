@@ -108,8 +108,11 @@ jobs:
           sudo UNIFI_REMOTE_FROM="$PWD/dist" setsid -w sh packaging/install.sh < /dev/null
           unifi-remote --version
 
+  macos:
+    uses: ./.github/workflows/macos.yml
+
   release:
-    needs: [check, install, arch]
+    needs: [check, install, arch, macos]
     if: github.ref_type == 'tag' && github.server_url == 'https://github.com'
     runs-on: ubuntu-24.04
     permissions:

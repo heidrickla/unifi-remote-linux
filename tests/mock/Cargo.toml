@@ -11,7 +11,9 @@ workspace = true
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
-console.workspace = true
 serde_json.workspace = true
-source.workspace = true
 tokio = { version = "1", features = ["macros", "net", "rt", "sync"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+console.workspace = true
+source.workspace = true

@@ -88,6 +88,7 @@ pub struct Extras {
 pub enum Purpose {
     RemoteDesktop(Extras),
     /// Sharing a screen that a person agreed to show. It has no clipboard.
+    #[cfg(any(target_os = "linux", test))]
     ScreenSharing,
 }
 
@@ -95,6 +96,7 @@ impl Purpose {
     fn extras(self) -> Extras {
         match self {
             Self::RemoteDesktop(extras) => extras,
+            #[cfg(any(target_os = "linux", test))]
             Self::ScreenSharing => Extras::default(),
         }
     }
@@ -107,6 +109,7 @@ impl Purpose {
                 (Channel::Input, "input"),
                 (Channel::Clipboard, "clipboard"),
             ],
+            #[cfg(any(target_os = "linux", test))]
             Self::ScreenSharing => &[
                 (Channel::Control, "control"),
                 (Channel::Input, "controlInput"),
@@ -117,6 +120,7 @@ impl Purpose {
     fn describe(self, codec: Codec) -> RTCRtpCodecParameters {
         match self {
             Self::RemoteDesktop(extras) => codec::parameters(codec, extras.format_line),
+            #[cfg(any(target_os = "linux", test))]
             Self::ScreenSharing => codec::for_screen_sharing(),
         }
     }
@@ -362,6 +366,7 @@ impl Peer {
     }
 
     /// Where the viewer is, as far as the connection knows: itself, or the relay it comes through.
+    #[cfg(any(target_os = "linux", test))]
     pub async fn viewer_address(&self) -> Option<String> {
         let transport = self.connection.sctp().await?.transport().ice_transport();
         let pair = transport.get_selected_candidate_pair().await.ok()??;
