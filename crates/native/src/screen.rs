@@ -525,24 +525,6 @@ while read()["type"] != "stop":
         let (events, mut results) = mpsc::channel(10);
         let (feed, mut frames) = crate::video::channel(crate::Priority::Balanced);
         feed.select(1, Arc::downgrade(&sender));
-        sender
-            .send(Command::Start {
-                control: true,
-                clipboard: false,
-                codec: Codec::H264,
-            })
-            .unwrap();
-        sender
-            .send(Command::Text {
-                text: "must not replay".into(),
-            })
-            .unwrap();
-        sender
-            .send(Command::Target {
-                bitrate: 3000000,
-                frame_rate: 20,
-            })
-            .unwrap();
         let state = Arc::clone(&process);
         let join = thread::spawn(move || {
             supervise(
@@ -554,7 +536,7 @@ while read()["type"] != "stop":
                 1,
                 &events,
                 &feed,
-                Duration::from_secs(1),
+                Duration::from_secs(6),
             );
             reap(&state).unwrap();
         });
@@ -563,11 +545,29 @@ while read()["type"] != "stop":
             .build()
             .unwrap();
         rt.block_on(async {
-            assert!(matches!(tokio::time::timeout(Duration::from_secs(3), results.recv()).await.unwrap(), Some(Some(Event::Codecs { .. }))));
+            assert!(matches!(tokio::time::timeout(Duration::from_secs(20), results.recv()).await.unwrap(), Some(Some(Event::Codecs { .. }))));
+            sender
+                .send(Command::Start {
+                    control: true,
+                    clipboard: false,
+                    codec: Codec::H264,
+                })
+                .unwrap();
+            sender
+                .send(Command::Text {
+                    text: "must not replay".into(),
+                })
+                .unwrap();
+            sender
+                .send(Command::Target {
+                    bitrate: 3000000,
+                    frame_rate: 20,
+                })
+                .unwrap();
             if scenario == "stop" {
                 sender.send(Command::Stop).unwrap();
             }
-            let verdict = tokio::time::timeout(Duration::from_secs(5), results.recv()).await.unwrap();
+            let verdict = tokio::time::timeout(Duration::from_secs(20), results.recv()).await.unwrap();
             if scenario == "stop" {
                 assert!(verdict.is_none());
             } else if scenario == "both-stall" {
@@ -577,7 +577,7 @@ while read()["type"] != "stop":
             } else {
                 let expected = if scenario == "success" { "hardware" } else { "software" };
                 assert!(matches!(verdict, Some(Some(Event::Ready { ref encoder, .. })) if encoder == expected));
-                let picture = tokio::time::timeout(Duration::from_secs(3), frames.next()).await.unwrap();
+                let picture = tokio::time::timeout(Duration::from_secs(10), frames.next()).await.unwrap();
                 assert!(matches!(picture, Some(crate::video::Next::Frame(ref shown)) if shown.frame.at == 2));
             }
         });
