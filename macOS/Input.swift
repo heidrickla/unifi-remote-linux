@@ -55,6 +55,29 @@ struct CapsLockState {
     }
 }
 
+let keyCodes: [String:UInt16] = [
+        "KeyA":0,"KeyS":1,"KeyD":2,"KeyF":3,"KeyH":4,"KeyG":5,"KeyZ":6,"KeyX":7,"KeyC":8,
+        "KeyV":9,"KeyB":11,"KeyQ":12,"KeyW":13,"KeyE":14,"KeyR":15,"KeyY":16,"KeyT":17,
+        "Digit1":18,"Digit2":19,"Digit3":20,"Digit4":21,"Digit6":22,"Digit5":23,"Equal":24,
+        "Digit9":25,"Digit7":26,"Minus":27,"Digit8":28,"Digit0":29,"BracketRight":30,"KeyO":31,
+        "KeyU":32,"BracketLeft":33,"KeyI":34,"KeyP":35,"Enter":36,"KeyL":37,"KeyJ":38,
+        "Quote":39,"KeyK":40,"Semicolon":41,"Backslash":42,"Comma":43,"Slash":44,"KeyN":45,
+        "KeyM":46,"Period":47,"Tab":48,"Space":49,"Backquote":50,"Backspace":51,"Escape":53,
+        "MetaRight":54,"MetaLeft":55,"ShiftLeft":56,"AltLeft":58,"ControlLeft":59,"ShiftRight":60,
+        "AltRight":61,"ControlRight":62,"Home":115,"PageUp":116,"Delete":117,"End":119,
+        "PageDown":121,"ArrowLeft":123,"ArrowRight":124,"ArrowDown":125,"ArrowUp":126,
+        "F1":122,"F2":120,"F3":99,"F4":118,"F5":96,"F6":97,"F7":98,"F8":100,
+        "F9":101,"F10":109,"F11":103,"F12":111,
+        "F13":105,"F14":107,"F15":113,"F16":106,"F17":64,"F18":79,"F19":80,"F20":90,
+        "NumpadDecimal":65,"NumpadMultiply":67,"NumpadAdd":69,"NumpadClear":71,
+        "NumpadDivide":75,"NumpadEnter":76,"NumpadSubtract":78,"NumpadEqual":81,
+        "Numpad0":82,"Numpad1":83,"Numpad2":84,"Numpad3":85,"Numpad4":86,
+        "Numpad5":87,"Numpad6":88,"Numpad7":89,"Numpad8":91,"Numpad9":92,"NumpadComma":95,
+        "IntlBackslash":10,"IntlHash":42,"IntlYen":93,"IntlRo":94,"Help":114,
+        "OSLeft":55,"OSRight":54
+    ]
+func textFitsProtocol(_ text: String) -> Bool { text.utf16.count <= 4096 }
+
 // Accept only the explicit desktop commands supplied by the authenticated session.
 final class Input {
     var enabled = false
@@ -68,29 +91,17 @@ final class Input {
         56:.maskShift,60:.maskShift,59:.maskControl,62:.maskControl,58:.maskAlternate,
         61:.maskAlternate,55:.maskCommand,54:.maskCommand
     ]
-    private static let codes: [String:CGKeyCode] = [
-        "KeyA":0,"KeyS":1,"KeyD":2,"KeyF":3,"KeyH":4,"KeyG":5,"KeyZ":6,"KeyX":7,"KeyC":8,
-        "KeyV":9,"KeyB":11,"KeyQ":12,"KeyW":13,"KeyE":14,"KeyR":15,"KeyY":16,"KeyT":17,
-        "Digit1":18,"Digit2":19,"Digit3":20,"Digit4":21,"Digit6":22,"Digit5":23,"Equal":24,
-        "Digit9":25,"Digit7":26,"Minus":27,"Digit8":28,"Digit0":29,"BracketRight":30,"KeyO":31,
-        "KeyU":32,"BracketLeft":33,"KeyI":34,"KeyP":35,"Enter":36,"KeyL":37,"KeyJ":38,
-        "Quote":39,"KeyK":40,"Semicolon":41,"Backslash":42,"Comma":43,"Slash":44,"KeyN":45,
-        "KeyM":46,"Period":47,"Tab":48,"Space":49,"Backquote":50,"Backspace":51,"Escape":53,
-        "MetaRight":54,"MetaLeft":55,"ShiftLeft":56,"AltLeft":58,"ControlLeft":59,"ShiftRight":60,
-        "AltRight":61,"ControlRight":62,"Home":115,"PageUp":116,"Delete":117,"End":119,
-        "PageDown":121,"ArrowLeft":123,"ArrowRight":124,"ArrowDown":125,"ArrowUp":126,
-        "F1":122,"F2":120,"F3":99,"F4":118,"F5":96,"F6":97,"F7":98,"F8":100,
-        "F9":101,"F10":109,"F11":103,"F12":111
-    ]
-    private func post(_ e: CGEvent?) {
+    private func post(_ e: CGEvent?, extra: CGEventFlags = []) {
         // Rebuild modifiers from remote key state so local modifiers do not leak into a remote chord.
         let base: CGEventFlags = caps.enabled ? .maskAlphaShift : []
-        e?.flags = held.reduce(base) { $0.union(modifiers[$1] ?? []) }
+        e?.flags = held.reduce(base.union(extra)) { $0.union(modifiers[$1] ?? []) }
         e?.post(tap:.cghidEventTap)
     }
     private func key(_ n: CGKeyCode,_ down: Bool) {
         if down { held.insert(n) } else { held.remove(n) }
-        post(CGEvent(keyboardEventSource:nil,virtualKey:n,keyDown:down))
+        let numericPad = keyCodes.contains { $0.key.hasPrefix("Numpad") && $0.value == n }
+        post(CGEvent(keyboardEventSource:nil,virtualKey:n,keyDown:down),
+             extra:numericPad ? .maskNumericPad : [])
     }
     private func mouse(_ id: UInt32,_ down: Bool) {
         guard let b = CGMouseButton(rawValue:id) else { return }
@@ -139,15 +150,16 @@ final class Input {
             let name = data["code"] as? String ?? ""
             caps.update(isLockKey:name == "CapsLock", down:down, reported:data["caps_lock"] as? Bool)
             // CapsLock is represented by the event flag, not by changing host-global state.
-            if let code = Self.codes[name] { key(code,down) }
+            if let code = keyCodes[name] { key(code,down) }
         case "text":
-            guard let text = data["text"] as? String, text.utf8.count <= 4096 else { return }
+            guard let text = data["text"] as? String, textFitsProtocol(text) else { return }
             for scalar in text.unicodeScalars {
                 let chars = Array(String(scalar).utf16)
                 for press in [true,false] {
                     let e = CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:press)
                     e?.keyboardSetUnicodeString(stringLength:chars.count,unicodeString:chars)
-                    post(e)
+                    e?.flags = []
+                    e?.post(tap:.cghidEventTap)
                 }
             }
         default: break
@@ -157,6 +169,16 @@ final class Input {
 
 // Pure arithmetic and click-state fixture: never posts system events.
 func verifyInputState() {
+    let keypad: [UInt16] = [82,83,84,85,86,87,88,89,91,92]
+    for (digit, code) in keypad.enumerated() { precondition(keyCodes["Numpad" + String(digit)] == code) }
+    precondition(keyCodes["NumpadEnter"] == 76 && keyCodes["NumpadAdd"] == 69)
+    precondition(keyCodes["NumpadSubtract"] == 78 && keyCodes["NumpadMultiply"] == 67)
+    precondition(keyCodes["NumpadDivide"] == 75 && keyCodes["NumpadDecimal"] == 65)
+    precondition(keyCodes["NumpadEqual"] == 81 && keyCodes["NumpadComma"] == 95)
+    precondition(textFitsProtocol(String(repeating:"é", count:4096)))
+    precondition(!textFitsProtocol(String(repeating:"é", count:4097)))
+    precondition(textFitsProtocol(String(repeating:"😀", count:2048)))
+    precondition(!textFitsProtocol(String(repeating:"😀", count:2049)))
     var caps = CapsLockState()
     caps.update(isLockKey:false,down:true,reported:true)
     precondition(caps.enabled)
