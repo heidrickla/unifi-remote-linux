@@ -12,6 +12,10 @@ if CommandLine.arguments.contains("--display") {
     Task.detached { await Display().run(); exit(0) }
     dispatchMain()
 }
+if CommandLine.arguments.contains("--input-test") {
+    verifyInputState()
+    exit(0)
+}
 if CommandLine.arguments.contains("--encoder-test") {
     var pixel: CVPixelBuffer?
     guard CVPixelBufferCreate(nil,640,360,kCVPixelFormatType_32BGRA,nil,&pixel) == 0,

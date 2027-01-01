@@ -1,10 +1,52 @@
 import AppKit
 
+// Preserve sub-notch deltas independently on each axis. Values come from the
+// source protocol (120 units per notch); do not round each event in isolation.
+struct WheelAccumulator {
+    private var x: Int64 = 0
+    private var y: Int64 = 0
+    mutating func delta(dx: Int, dy: Int) -> (Int32, Int32) {
+        x += Int64(Int32(clamping: dx))
+        y += Int64(Int32(clamping: dy))
+        let horizontal = Int32(clamping: -(x / 120))
+        let vertical = Int32(clamping: -(y / 120))
+        x %= 120
+        y %= 120
+        return (horizontal, vertical)
+    }
+}
+
+struct ClickTracker {
+    private struct Click {
+        let at: TimeInterval
+        let point: CGPoint
+        let count: Int64
+    }
+    private var last: [UInt32: Click] = [:]
+    private var active: [UInt32: Int64] = [:]
+    mutating func down(button: UInt32, point: CGPoint, at: TimeInterval, interval: TimeInterval) -> Int64 {
+        if let count = active[button] { return count }
+        let old = last[button]
+        let count: Int64
+        if let old, at >= old.at, at - old.at <= interval,
+           abs(point.x - old.point.x) <= 4, abs(point.y - old.point.y) <= 4 {
+            count = min(old.count + 1, 3)
+        } else { count = 1 }
+        active[button] = count
+        last[button] = Click(at: at, point: point, count: count)
+        return count
+    }
+    mutating func up(button: UInt32) -> Int64 { active.removeValue(forKey: button) ?? 1 }
+    func count(button: UInt32) -> Int64 { active[button] ?? 1 }
+}
+
 // Accept only the explicit desktop commands supplied by the authenticated session.
 final class Input {
     var enabled = false
     private var held = Set<CGKeyCode>()
     private var buttons = Set<UInt32>()
+    private var clicks = ClickTracker()
+    private var wheel = WheelAccumulator()
     private var point = CGEvent(source:nil)?.location ?? .zero
     private let modifiers: [CGKeyCode:CGEventFlags] = [
         56:.maskShift,60:.maskShift,59:.maskControl,62:.maskControl,58:.maskAlternate,
@@ -37,12 +79,18 @@ final class Input {
         guard let b = CGMouseButton(rawValue:id) else { return }
         if down { buttons.insert(id) } else { buttons.remove(id) }
         let types: [CGEventType] = down ? [.leftMouseDown,.rightMouseDown,.otherMouseDown] : [.leftMouseUp,.rightMouseUp,.otherMouseUp]
-        post(CGEvent(mouseEventSource:nil,mouseType:types[Int(id)],mouseCursorPosition:point,mouseButton:b))
+        let count = down ? clicks.down(button:id, point:point, at:ProcessInfo.processInfo.systemUptime,
+                                       interval:NSEvent.doubleClickInterval) : clicks.up(button:id)
+        let e = CGEvent(mouseEventSource:nil,mouseType:types[Int(id)],mouseCursorPosition:point,mouseButton:b)
+        e?.setIntegerValueField(.mouseEventClickState, value:count)
+        post(e)
     }
     func release() {
         // Key-up and mouse-up mutate these sets, so iterate snapshots on disconnect.
         for k in Array(held) { key(k,false) }
         for b in Array(buttons) { mouse(b,false) }
+        clicks = ClickTracker()
+        wheel = WheelAccumulator()
         enabled = false
     }
     func handle(_ action:String,_ data:Message) {
@@ -58,13 +106,17 @@ final class Input {
                             y:bounds.minY + min(1,max(0,y))*(bounds.height-1))
             let id = buttons.min() ?? 0
             let drag: [CGEventType] = [.leftMouseDragged,.rightMouseDragged,.otherMouseDragged]
-            post(CGEvent(mouseEventSource:nil,mouseType:buttons.isEmpty ? .mouseMoved : drag[Int(id)],
-                         mouseCursorPosition:point,mouseButton:CGMouseButton(rawValue:id)!))
+            let e = CGEvent(mouseEventSource:nil,mouseType:buttons.isEmpty ? .mouseMoved : drag[Int(id)],
+                            mouseCursorPosition:point,mouseButton:CGMouseButton(rawValue:id)!)
+            if !buttons.isEmpty { e?.setIntegerValueField(.mouseEventClickState, value:clicks.count(button:id)) }
+            post(e)
         case "pointerButton":
             if let b = ["left","right","middle"].firstIndex(of:data["button"] as? String ?? "") { mouse(UInt32(b),down) }
         case "wheel":
-            func delta(_ k:String)->Int32 { Int32(clamping: -((data[k] as? Int ?? 0)/120)) }
-            post(CGEvent(scrollWheelEvent2Source:nil,units:.line,wheelCount:2,wheel1:delta("dy"),wheel2:delta("dx"),wheel3:0))
+            let (dx,dy) = wheel.delta(dx:data["dx"] as? Int ?? 0, dy:data["dy"] as? Int ?? 0)
+            if dx != 0 || dy != 0 {
+                post(CGEvent(scrollWheelEvent2Source:nil,units:.line,wheelCount:2,wheel1:dy,wheel2:dx,wheel3:0))
+            }
         case "key":
             if let code = Self.codes[data["code"] as? String ?? ""] { key(code,down) }
         case "text":
@@ -80,4 +132,27 @@ final class Input {
         default: break
         }
     }
+}
+
+// Pure arithmetic and click-state fixture: never posts system events.
+func verifyInputState() {
+    var wheel = WheelAccumulator()
+    for _ in 0..<3 { precondition(wheel.delta(dx:0,dy:30) == (0,0)) }
+    precondition(wheel.delta(dx:240,dy:30) == (-2,-1))
+    precondition(wheel.delta(dx:-60,dy:-60) == (0,0))
+    precondition(wheel.delta(dx:-60,dy:60) == (1,0))
+    var clicks = ClickTracker()
+    let origin = CGPoint(x:10,y:20)
+    precondition(clicks.down(button:0,point:origin,at:1,interval:0.5) == 1)
+    precondition(clicks.up(button:0) == 1)
+    precondition(clicks.down(button:0,point:origin,at:1.2,interval:0.5) == 2)
+    precondition(clicks.count(button:0) == 2)
+    precondition(clicks.up(button:0) == 2)
+    precondition(clicks.down(button:1,point:origin,at:1.3,interval:0.5) == 1)
+    precondition(clicks.up(button:1) == 1)
+    precondition(clicks.down(button:0,point:origin,at:1.4,interval:0.5) == 3)
+    precondition(clicks.up(button:0) == 3)
+    precondition(clicks.down(button:0,point:CGPoint(x:30,y:20),at:1.5,interval:0.5) == 1)
+    precondition(clicks.up(button:0) == 1)
+    precondition(clicks.down(button:0,point:CGPoint(x:30,y:20),at:3,interval:0.5) == 1)
 }

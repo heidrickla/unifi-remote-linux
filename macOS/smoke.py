@@ -25,6 +25,7 @@ arch = {"x86_64": "x86_64", "arm64": "arm64"}[platform.machine()]
 for path in [binary, service]:
     assert subprocess.check_output(["lipo", "-archs", path], text=True).strip() == arch
 assert subprocess.run([binary, "--display"], input=b"", timeout=5).returncode == 64
+subprocess.run([binary, "--input-test"], check=True, timeout=5)
 frame = subprocess.check_output([binary, "--encoder-test"], timeout=10)
 assert int.from_bytes(frame[:4], "big") == len(frame)-4
 assert frame[4:6] == bytes([3,1])
@@ -36,4 +37,4 @@ with tempfile.TemporaryDirectory() as home:
     messages = [json.loads(line) for line in reply.stdout.splitlines()]
     assert messages[0]["state"]["connection"] == "unpaired"
     assert any(msg.get("error") == "badCode" for msg in messages)
-print("PASS: bundle, icon sizes, native binaries, helper guard, H.264 SPS/PPS/IDR, unpaired startup, invalid code")
+print("PASS: bundle, icon sizes, native binaries, helper guard, click and wheel fixtures, H.264 SPS/PPS/IDR, unpaired startup, invalid code")
