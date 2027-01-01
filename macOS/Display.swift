@@ -83,12 +83,13 @@ final class Encoder {
     var force = true
     var fps = 20
     var last: UInt64 = 0
-    init(_ width: Int, _ height: Int) throws {
+    init(_ width: Int, _ height: Int, hardware: Bool = false) throws {
         var session: VTCompressionSession?
-        // Avoid Intel Broadwell driver stalls on the first captured frame.
-        let specification = [
-            kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: false
-        ] as CFDictionary
+        // The Rust supervisor selects a conservative mode and bounds startup outside this process.
+        // Requiring hardware distinguishes a real accelerated session from implicit software fallback.
+        let specification = (hardware
+            ? [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true]
+            : [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: false]) as CFDictionary
         let status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
             codecType: kCMVideoCodecType_H264, encoderSpecification: specification, imageBufferAttributes: nil,
             compressedDataAllocator: nil, outputCallback: { _, _, status, _, sample in
@@ -130,6 +131,7 @@ final class Display: NSObject, SCStreamOutput, SCStreamDelegate {
     var encoder: Encoder?
     var lastImage: CVPixelBuffer?
     let input = Input()
+    let hardware = CommandLine.arguments.contains("--hardware-encoder")
     var active = false
     var timer: DispatchSourceTimer?
     var permitted: Bool {
@@ -160,7 +162,7 @@ final class Display: NSObject, SCStreamOutput, SCStreamDelegate {
         cfg.minimumFrameInterval = CMTime(value:1,timescale:30)
         cfg.showsCursor = true
         cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        let enc = try Encoder(cfg.width,cfg.height)
+        let enc = try Encoder(cfg.width,cfg.height,hardware:hardware)
         let s = SCStream(filter: SCContentFilter(display:d,excludingWindows:[]),configuration:cfg,delegate:self)
         try s.addStreamOutput(self,type:.screen,sampleHandlerQueue:queue)
         stream = s
@@ -168,7 +170,7 @@ final class Display: NSObject, SCStreamOutput, SCStreamDelegate {
         queue.sync {
             encoder = enc
             input.enabled = control && AXIsProcessTrusted()
-            event(["type":"ready","width":cfg.width,"height":cfg.height,"input":input.enabled,"encoder":"VideoToolbox"])
+            event(["type":"ready","width":cfg.width,"height":cfg.height,"input":input.enabled,"encoder":self.hardware ? "VideoToolbox hardware" : "VideoToolbox software"])
             NSLog("Northstar capture ready, input enabled %d", input.enabled ? 1 : 0)
             active = true
             let timer = DispatchSource.makeTimerSource(queue:queue)
@@ -187,6 +189,10 @@ final class Display: NSObject, SCStreamOutput, SCStreamDelegate {
         while let cmd = command(), let type = cmd["type"] as? String {
             if type == "start" && stream == nil {
                 do { try await start(control:cmd["control"] as? Bool == true) }
+                catch Failure.encoder {
+                    event(["type":"failed","code":"encoder","message":"H.264 encoder initialization failed"])
+                    return
+                }
                 catch {
                     NSLog("Northstar capture failed, error code %ld", (error as NSError).code)
                     event(["type":"failed","code":"display","message":"Check screen recording permission, login and H.264 availability."])

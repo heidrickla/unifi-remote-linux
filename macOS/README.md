@@ -72,8 +72,13 @@ For troubleshooting, open Console and filter for Northstar, or run this command.
 | Relay offline | Check network reachability and whether the client is still paired. |
 | Relay online only | Open a fresh viewer for the correct client. Online confirms the relay handshake only. |
 | Session started without capture | Check screen permissions, the active login and the main display. |
+| Hardware encoder cannot deliver first keyframe | The host retries once using software H.264. Broadwell and unknown Intel CPUs start in software mode. Check the Northstar logs for the selected encoder; a software startup failure ends the session. |
 | First frame delivered but viewer still loading | Check the WebRTC connection and viewer decoding. The log confirms local delivery to the Rust agent only. |
 | Video works without input | Check *Nur ansehen*, Accessibility and the viewer's control permission. |
+
+## Version 0.3.0
+
+The integrated macOS port adds Intel and Apple Silicon bundles. A first-keyframe watchdog retries a stalled or unavailable hardware encoder once using software H.264; Broadwell and unknown Intel models use software directly. The original driver stall is not repaired. Live capture and input on the new revision still require real-macOS testing.
 
 ## Version 0.2.0
 
