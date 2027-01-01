@@ -29,7 +29,7 @@ The UI writes one JSON action per line to the agent. State notifications and rep
 
 The relay welcome marks the host online. On macOS an idle connection sends a WebSocket ping every ten seconds. Only received traffic refreshes the silence deadline. A viewer request starts a separate negotiation. A relay connection alone says nothing about media delivery.
 
-The worker verifies the parent executable path and piped input before accepting commands. This guard prevents accidental standalone invocation. Site permissions and the session protocol determine viewer access. Switching to view-only ends the current session because the input grant is negotiated when capture starts.
+The worker verifies the parent executable path and piped input before accepting commands. This guard prevents accidental standalone invocation. Site permissions and the session protocol determine viewer access. Switching to view-only replaces the display worker using the shared live-policy path so its input grant is renegotiated; the explicit Stop action alone invokes the five-minute cooldown.
 
 ## Media and control
 

@@ -57,9 +57,9 @@ To roll back, quit the app, restore the saved bundle and repeat the permission c
 
 ## Verify the connection
 
-The automated tests use a local mock through the WebRTC offer. The smoke test checks the signed bundle, all icon sizes, both native binaries, the display worker launch guard, a synthetic H.264 keyframe, click counts, sub-notch scroll accumulation and invalid pairing input handling. Neither test sends screen contents to a remote viewer.
+The automated tests use a local mock through the WebRTC offer. The smoke test checks the signed bundle, all icon sizes, both native binaries, the display worker launch guard, a synthetic H.264 keyframe, click counts, logical Caps Lock state, sub-notch scroll accumulation and invalid pairing input handling. Neither test sends screen contents to a remote viewer.
 
-For a live check, connect from another device using Site Manager. Confirm that a moving window updates, click in a blank document and enter a test word. Enable *Nur ansehen*, reconnect and confirm input is blocked. Finally pause access and verify that the viewer disconnects. Repeat after changing the encoder or relay behavior.
+For a live check, connect from another device using Site Manager. Confirm that a moving window updates, click in a blank document and enter a test word. Enable *Nur ansehen* and confirm the existing session switches to view-only and input is blocked. Disable it to restore the viewer’s permitted control. The separate Stop button blocks new connections for five minutes. Finally pause access and verify that the viewer disconnects. Repeat after changing the encoder or relay behavior.
 
 For troubleshooting, open Console and filter for Northstar, or run this command.
 

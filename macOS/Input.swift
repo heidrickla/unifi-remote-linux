@@ -40,6 +40,21 @@ struct ClickTracker {
     func count(button: UInt32) -> Int64 { active[button] ?? 1 }
 }
 
+// Keep the viewer's logical lock state in this session; do not toggle the
+// Mac's physical Caps Lock setting just to type an uppercase remote letter.
+struct CapsLockState {
+    private(set) var enabled = false
+    private var pressed = false
+    mutating func update(isLockKey: Bool, down: Bool, reported: Bool?) {
+        if let reported {
+            enabled = reported
+        } else if isLockKey && down && !pressed {
+            enabled.toggle()
+        }
+        if isLockKey { pressed = down }
+    }
+}
+
 // Accept only the explicit desktop commands supplied by the authenticated session.
 final class Input {
     var enabled = false
@@ -47,6 +62,7 @@ final class Input {
     private var buttons = Set<UInt32>()
     private var clicks = ClickTracker()
     private var wheel = WheelAccumulator()
+    private var caps = CapsLockState()
     private var point = CGEvent(source:nil)?.location ?? .zero
     private let modifiers: [CGKeyCode:CGEventFlags] = [
         56:.maskShift,60:.maskShift,59:.maskControl,62:.maskControl,58:.maskAlternate,
@@ -68,7 +84,8 @@ final class Input {
     ]
     private func post(_ e: CGEvent?) {
         // Rebuild modifiers from remote key state so local modifiers do not leak into a remote chord.
-        e?.flags = held.reduce(CGEventFlags()) { $0.union(modifiers[$1] ?? []) }
+        let base: CGEventFlags = caps.enabled ? .maskAlphaShift : []
+        e?.flags = held.reduce(base) { $0.union(modifiers[$1] ?? []) }
         e?.post(tap:.cghidEventTap)
     }
     private func key(_ n: CGKeyCode,_ down: Bool) {
@@ -91,6 +108,7 @@ final class Input {
         for b in Array(buttons) { mouse(b,false) }
         clicks = ClickTracker()
         wheel = WheelAccumulator()
+        caps = CapsLockState()
         enabled = false
     }
     func handle(_ action:String,_ data:Message) {
@@ -118,7 +136,10 @@ final class Input {
                 post(CGEvent(scrollWheelEvent2Source:nil,units:.line,wheelCount:2,wheel1:dy,wheel2:dx,wheel3:0))
             }
         case "key":
-            if let code = Self.codes[data["code"] as? String ?? ""] { key(code,down) }
+            let name = data["code"] as? String ?? ""
+            caps.update(isLockKey:name == "CapsLock", down:down, reported:data["caps_lock"] as? Bool)
+            // CapsLock is represented by the event flag, not by changing host-global state.
+            if let code = Self.codes[name] { key(code,down) }
         case "text":
             guard let text = data["text"] as? String, text.utf8.count <= 4096 else { return }
             for scalar in text.unicodeScalars {
@@ -136,6 +157,20 @@ final class Input {
 
 // Pure arithmetic and click-state fixture: never posts system events.
 func verifyInputState() {
+    var caps = CapsLockState()
+    caps.update(isLockKey:false,down:true,reported:true)
+    precondition(caps.enabled)
+    caps.update(isLockKey:false,down:false,reported:false)
+    precondition(!caps.enabled)
+    caps.update(isLockKey:true,down:true,reported:nil)
+    precondition(caps.enabled)
+    caps.update(isLockKey:true,down:true,reported:nil)
+    precondition(caps.enabled)
+    caps.update(isLockKey:true,down:false,reported:nil)
+    caps.update(isLockKey:true,down:true,reported:nil)
+    precondition(!caps.enabled)
+    caps.update(isLockKey:true,down:true,reported:true)
+    precondition(caps.enabled)
     var wheel = WheelAccumulator()
     for _ in 0..<3 { precondition(wheel.delta(dx:0,dy:30) == (0,0)) }
     precondition(wheel.delta(dx:240,dy:30) == (-2,-1))

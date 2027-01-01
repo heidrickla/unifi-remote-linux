@@ -37,4 +37,4 @@ with tempfile.TemporaryDirectory() as home:
     messages = [json.loads(line) for line in reply.stdout.splitlines()]
     assert messages[0]["state"]["connection"] == "unpaired"
     assert any(msg.get("error") == "badCode" for msg in messages)
-print("PASS: bundle, icon sizes, native binaries, helper guard, click and wheel fixtures, H.264 SPS/PPS/IDR, unpaired startup, invalid code")
+print("PASS: bundle, icon sizes, native binaries, helper guard, click, Caps Lock and wheel fixtures, H.264 SPS/PPS/IDR, unpaired startup, invalid code")

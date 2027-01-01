@@ -68,15 +68,9 @@ async fn act(service: &Arc<Service>, action: Action) -> Result<(), Refusal> {
         }
         Action::Pause => service.close(true).await,
         Action::Resume => service.close(false).await,
-        Action::ViewOnly { enabled } => {
-            // Publish the new policy before ending an existing session.
-            // A new viewer must never inherit the previous input grant.
-            service.change(|s| s.view_only = enabled)?;
-            if enabled && service.status().session.is_some() {
-                service.order(Order::Stop).await;
-            }
-            Ok(())
-        }
+        // Running::follow replaces the desktop helper when its input grant changes.
+        // Order::Stop is reserved for an explicit five-minute access cooldown.
+        Action::ViewOnly { enabled } => service.change(|s| s.view_only = enabled),
     }
 }
 
@@ -233,8 +227,22 @@ mod native_tests {
         act(&s, Action::Pause).await.unwrap();
         assert!(s.status().settings.closed);
         act(&s, Action::Resume).await.unwrap();
+        // An active session follows the live view-only policy without invoking
+        // the explicit Stop cooldown. A synthetic status avoids screen capture.
+        s.show(|status| {
+            status.session = Some(service::SessionStatus {
+                viewer: "mock viewer".into(),
+                address: None,
+                source: "desktop".into(),
+                since: service::now(),
+            });
+        });
         act(&s, Action::ViewOnly { enabled: true }).await.unwrap();
         assert!(s.status().settings.view_only);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(s.status().stopped_until.is_none());
+        act(&s, Action::ViewOnly { enabled: false }).await.unwrap();
+        assert!(!s.status().settings.view_only);
         s.unpair().await.unwrap();
         assert!(s.store.pairing().unwrap().is_none());
         child.kill().await.unwrap();
